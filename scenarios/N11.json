@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "id": "N11",
+  "name": "仅 UDP 中断",
+  "target": "lab-01",
+  "protocol": "udp",
+  "stages": [
+    {
+      "durationMs": 12000,
+      "lossPercent": 0
+    },
+    {
+      "durationMs": 3000,
+      "lossPercent": 100
+    },
+    {
+      "durationMs": 20000,
+      "lossPercent": 0
+    }
+  ]
+}

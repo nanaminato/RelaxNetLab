@@ -1,0 +1,9 @@
+.idea/
+.vs/
+bin/
+obj/
+node_modules/
+dist/
+.angular/
+reports/
+*.user

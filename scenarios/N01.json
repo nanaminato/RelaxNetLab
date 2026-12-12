@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "id": "N01",
+  "name": "无损基线",
+  "target": "lab-01",
+  "protocol": "all",
+  "stages": [
+    {
+      "durationMs": 12000,
+      "lossPercent": 0
+    },
+    {
+      "durationMs": 3000,
+      "lossPercent": 0
+    },
+    {
+      "durationMs": 20000,
+      "lossPercent": 0
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "id": "N10",
+  "name": "双向断流",
+  "target": "lab-01",
+  "protocol": "all",
+  "stages": [
+    {
+      "durationMs": 12000,
+      "lossPercent": 0
+    },
+    {
+      "durationMs": 3000,
+      "lossPercent": 100
+    },
+    {
+      "durationMs": 20000,
+      "lossPercent": 0
+    }
+  ]
+}
