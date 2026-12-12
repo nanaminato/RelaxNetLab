@@ -36,6 +36,7 @@ async def main(profile, scenario, hop=None, *, negotiated=False):
     stopped = aio.Event()
     if negotiated and (profile != "desk" or scenario not in ("N01", "N11") or hop):
         raise ValueError("Negotiated ports require a dedicated desk test")
+    negotiated_ports = set()
     command = bytearray()
 
     def on_control():
@@ -50,11 +51,13 @@ async def main(profile, scenario, hop=None, *, negotiated=False):
             stopped.set()
             return
         port = int(command[:-1])
-        if not 49152 <= port <= 65535 and port not in ports:
+        command.clear()
+        if port in negotiated_ports or len(negotiated_ports) >= 2 or (not 49152 <= port <= 65535 and port not in ports):
             stopped.set()
             return
         try:
             bind_udp(port)
+            negotiated_ports.add(port)
         except OSError:
             stopped.set()
             return
@@ -139,7 +142,11 @@ async def main(profile, scenario, hop=None, *, negotiated=False):
 
         def receive(back, peer):
             try:
-                deliver(peer, back.recv(65535))
+                # Drain bursts in bounded batches without starving phase timers.
+                for _ in range(64 if negotiated else 1):
+                    deliver(peer, back.recv(65535))
+            except BlockingIOError:
+                return
             except OSError:
                 stats["udpErrors"] += 1
 
@@ -163,6 +170,9 @@ async def main(profile, scenario, hop=None, *, negotiated=False):
                         stats["rejected"] += 1
                         return
                     back = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+                    if negotiated:
+                        back.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 4 * 1024 * 1024)
+                        stats["receiveBuffer"] = back.getsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF)
                     back.setblocking(False)
                     back.connect((target, port))
                     sockets.append(back)
@@ -201,7 +211,7 @@ async def main(profile, scenario, hop=None, *, negotiated=False):
             for port in ports:
                 bind_udp(port)
         start = time.monotonic()
-        durations = [s["durationMs"]/1000 for s in hop.plan["stages"]] if hop else [12,3,20]
+        durations = [s["durationMs"]/1000 for s in hop.plan["stages"]] if hop else ([12,3,33] if negotiated else [12,3,20])
         deadline = 0
         for index,duration in enumerate(durations):
             deadline += duration

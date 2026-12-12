@@ -22,7 +22,7 @@ sys.path.insert(0, str(ROOT / "src/RelaxNetLab.Linux"))
 from probes import check_stage, verify_path
 
 
-def run(user, profile, scenario, viewer=None):
+def run(user, profile, scenario, viewer=None, viewer_mode="auto"):
     if viewer and (profile != "desk" or scenario not in ("N01", "N11")):
         raise ValueError("Viewer requires desk N01 or N11")
     if profile not in ("probe", "desk", "rdp") or scenario not in ("N01", "N11", "CHECK", "N90"):
@@ -36,7 +36,7 @@ def run(user, profile, scenario, viewer=None):
         source = (ROOT / "src/RelaxNetLab.Linux/packet.py").read_bytes()+b"\n"+source
     blob = base64.b64encode(zlib.compress(source)).decode("ascii")
     loader = f"import zlib,base64;exec(zlib.decompress(base64.b64decode('{blob}')))"
-    command = shlex.join(["timeout", "-k", "2", "42", "python3", "-I", "-c",
+    command = shlex.join(["timeout", "-k", "2", "55" if viewer else "42", "python3", "-I", "-c",
                           loader, profile, scenario] + (["negotiated"] if viewer else []))
     if packet:
         command = shlex.join(["sudo","-S","-p","","--","systemd-run","--quiet","--pipe","--collect","--wait",
@@ -73,6 +73,7 @@ def run(user, profile, scenario, viewer=None):
             threading.Thread(target=watch, daemon=True).start()
         process = None
         port = None
+        requested = []
         streams = []
         pending = []
         stages = []
@@ -81,8 +82,9 @@ def run(user, profile, scenario, viewer=None):
             for line in out:
                 message = json.loads(line)
                 if viewer and "readyPort" in message:
-                    if not process or message["readyPort"] != port:
+                    if not process or not requested or message["readyPort"] != requested.pop(0):
                         raise RuntimeError("Unexpected port response")
+                    print(json.dumps(message), flush=True)
                     process.stdin.write(b"ready\n")
                     process.stdin.flush()
                     continue
@@ -103,9 +105,11 @@ def run(user, profile, scenario, viewer=None):
                         restored_ms = last["observedLocalMs"]
                     if viewer and len(stages) == 1:
                         from viewer_probe import launch
-                        process, port = launch(viewer, path, stack)
-                        control.write(str(port)+"\n")
-                        control.flush()
+                        def request_port(value):
+                            requested.append(value)
+                            control.write(str(value)+"\n")
+                            control.flush()
+                        process, port = launch(viewer, path, stack, viewer_mode, request_port)
                     if scenario == "CHECK":
                         port = 48200 if profile == "desk" else 3389
                         with socket.create_connection((ENTRY, port), 6) as conn:
@@ -170,7 +174,7 @@ def run(user, profile, scenario, viewer=None):
             verify_path(last["counts"], scenario, port)
             if process:
                 from viewer_probe import summarize
-                summarize(process, path, scenario, restored_ms)
+                summarize(process, path, scenario, restored_ms, viewer_mode)
 
 
 if __name__ == "__main__":
