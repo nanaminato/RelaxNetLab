@@ -22,9 +22,10 @@ export class GatewayStore {
   selected=signal('N11');
   profile=signal('');
   readonly library=inject(Library);
-  readonly eligible=computed(()=>this.library.items().filter(r=>executable(r.plan,this.profile())));
+  readonly viewer=computed(()=>this.profile().startsWith('viewer-'));
+  readonly eligible=computed(()=>this.viewer()?[]:this.library.items().filter(r=>executable(r.plan,this.profile())));
   readonly custom=computed(()=>this.eligible().find(r=>r.key===this.selected())?.plan);
-  modes:Record<string,string>={'linux-isolated':'隔离回显','lan-probe':'局域网回显','lan-desk':'RelaxDesk','lan-rdp':'MSTSC'};
+  modes:Record<string,string>={'linux-isolated':'隔离回显','lan-probe':'局域网回显','viewer-auto':'RelaxDesk 自动回切','viewer-udp':'RelaxDesk 强制 UDP','lan-desk':'RelaxDesk','lan-rdp':'MSTSC'};
   choose(value:string){
     this.profile.set(value);
     if(!['N01','N11'].includes(this.selected())) this.selected.set('N11');
@@ -33,7 +34,7 @@ export class GatewayStore {
   picked=signal('');
   current=computed(()=>this.runs().find(r=>r.runId===this.picked()) ?? this.runs()[0]);
   active=computed(()=>this.runs().find(r=>['running','cancelling'].includes(r.status)));
-  labels:Record<string,string>={running:'实测中',cancelling:'正在取消',cancelled:'已取消',completed:'已完成',
+  labels:Record<string,string>={claimed:'Windows 已接单',timeout:'等待超时，请检查 Windows 助手及端口占用', 'not-started':'未启动 Viewer',running:'实测中',cancelling:'正在取消',cancelled:'已取消',completed:'已完成',
     failed:'失败',interrupted:'意外中止',baseline:'基线',restored:'恢复回显',cleanup:'清理已确认',
     'cancel-requested':'已请求取消','cleanup-unconfirmed':'清理未确认'};
   private token='';
@@ -119,7 +120,7 @@ export class GatewayStore {
       const response=cancel?await this.api('runs/'+cancel.runId+'/cancel',{}):
         this.custom() ? await this.api(this.profile()?'custom/'+this.profile():'custom',this.custom()) :
         await this.api('runs',{scenarioId:this.selected(),profile:this.profile()||null});
-      this.picked.set((await response.json()).runId);
+      this.picked.set(cancel?.runId ?? (await response.json()).runId);
       await this.refresh();
     }catch(e){this.error.set(String(e));}
     finally{this.pending.set(false);}

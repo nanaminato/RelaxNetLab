@@ -16,7 +16,7 @@ export function metrics(run: Result): {title:string; unit:string; points:Point[]
     };
   }
   if (run.mode !== 'linux-isolated') {
-    const counts = run.events.filter(e=>e.counts).at(-1)?.counts;
+    const counts = run.events.filter(e=>e.counts && (e.kind==='stage'||e.kind==='totals')).at(-1)?.counts;
     if(run.scenarioId==='N90')return {
       title:'内核链路累计丢弃量',unit:'包',
       points:counts?.['hopUpDrops']!==undefined ? [
@@ -63,6 +63,8 @@ export function progress(run:Result) {
   const current = stages.at(-1);
   if (run.status==='cancelling') return '等待网关确认清理';
   if (run.events.at(-1)?.kind==='restored') return '正在清理';
+  if (run.mode.startsWith('viewer-') && !current)
+    return run.events.length ? 'Windows 已接单，正在连接' : '等待 Windows 助手接单';
   if (!current) return '正在准备测试';
   if (tcp) return '已完成 '+stages.length+' / 3 轮';
   return '阶段 '+stages.length+' / 3 · '+(current.lossPercent===100 ? '正在阻断 '+lossScope(run) : current.lossPercent ? lossScope(run)+' 计划丢包 '+current.lossPercent+'%' : current.counts && run.scenarioId==='N90' ? '弱网采样' : '正常放行');

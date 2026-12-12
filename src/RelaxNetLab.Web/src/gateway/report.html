@@ -16,7 +16,10 @@
 <div class="sample"><b>阶段</b><b>TCP</b><b>UDP</b></div>
 } @else {
 @if(r.status==='running' && r.events[0]?.kind==='stage'){<p>入口已就绪 · 192.168.1.4</p>}
-@if(r.status==='failed'){<p>请检查端口占用、双向流量、UDP 回退和中断期丢弃计数。</p>}
+@if(r.mode.startsWith('viewer-') && !r.events.length && r.status==='running'){<p>请在 Windows 测试机运行 arm-viewer.ps1，等待助手接单。</p>}
+@if(r.status==='failed'){
+  <p>{{r.mode.startsWith('viewer-')?'未通过桌面验收。请在 Windows 助手日志中检查端口协商、画面呈现和进程退出状态。':'请检查端口占用、双向流量、UDP 回退和中断期丢弃计数。'}}</p>
+}
 @if(r.scenarioId==='N90'){
 <p>内核链路 · 上行 / 下行。计数截至阶段切换前，TCP 由代理分段转发。</p>
 } @else {<p>累计 UDP 包数 · 上行 / 下行</p>}
@@ -28,6 +31,14 @@
 <small>TCP 回显 {{e.tcpMs}} ms · UDP 对照 {{e.udpMs}} ms</small>
 } @else if(r.scenarioId==='tcp-recovery' && e.tcpMs!==null){
 <p>{{labels[e.kind]}} · TCP {{e.tcpMs}} ms · UDP {{e.udpMs}} ms</p>
+} @else if(e.kind==='port'){
+<p>已转发 QUIC 端口 {{e.counts?.['port']}}</p>
+} @else if(e.kind==='viewer' && e.counts; as c){
+<h3>桌面恢复 · 收到 {{c['frames']}} 帧</h3>
+<div class="train"><span>最长画面间隔 {{c['presentGap']}} ms</span><span>最长收帧间隔 {{c['receiveGap']}} ms</span>
+<span>放行通知后首次呈现 {{c['afterRestore']}} ms</span></div>
+@if(c['reconnects']){<p>重新建立会话 {{c['reconnects']}} 次</p>}
+<p>{{c['returned']?'UDP → TCP → UDP · 回切耗时 '+c['returnMs']+' ms':c['fallback']?'已回退 TCP，观察期内未回切':'仅使用 UDP 视频'}}</p>
 } @else if(e.counts && r.mode!=='linux-isolated' && r.scenarioId==='N90'){
 <div class="sample"><span>{{e.atMs}} ms<small>{{e.kind==='totals'?'合计':lossScope(r)+' 计划丢包 '+e.lossPercent+'%'}}</small></span>
 <span>{{e.counts['hopUpPackets']??0}} / {{e.counts['hopDownPackets']??0}}</span>
@@ -37,7 +48,7 @@
 }
 } @else if(e.counts && r.mode!=='linux-isolated'){
 <div class="sample"><span>{{e.atMs}} ms<small>{{e.kind==='totals'?'合计':e.lossPercent?'阻断 UDP':'放行 UDP'}}</small></span>
-<span>{{count(e,up)}} / {{count(e,down)}}</span>
+<span>{{e.counts['udpUp'] ?? count(e,up)}} / {{e.counts['udpDown'] ?? count(e,down)}}</span>
 <span>{{e.counts['udpUpDropped']||0}} / {{e.counts['udpDownDropped']||0}}</span></div>
 } @else if (e.kind==='stage' || e.kind==='baseline' || e.kind==='restored'){
 <div class="sample">
@@ -54,5 +65,5 @@
   </div>
 }
 } @else {<div class="event" [class.lost]="e.kind==='cleanup-unconfirmed'">{{labels[e.kind]}}</div>}
-} @empty {<p>正在准备临时网络…</p>}
+} @empty {@if(!r.mode.startsWith('viewer-')){<p>正在准备临时网络…</p>}}
 } @else {<h2>回显时间线</h2><p>暂无实测记录。选择场景后启动测试。</p>}

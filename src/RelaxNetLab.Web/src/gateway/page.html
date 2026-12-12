@@ -31,11 +31,15 @@
 <section><h2><lab-icon name="network"/>测试路径</h2>
 <select aria-label="测试路径" [disabled]="!!vm.active() || vm.pending() || !vm.writable()" [value]="vm.profile()" (change)="vm.choose($any($event.target).value)">
 <option value="">隔离回显</option><option value="probe">局域网回显</option>
-<option value="desk">RelaxDesk · 48200</option><option value="rdp">MSTSC · 3389</option>
+<option value="viewer-auto">RelaxDesk · 自动回切</option>
+<option value="viewer-udp">RelaxDesk · 强制 UDP</option>
+<option value="desk">RelaxDesk · 手动连接</option><option value="rdp">MSTSC · 3389</option>
 </select>
 @switch(vm.profile()){
 @case(''){<p>仅使用网关临时网络。内置 N 系列持续约 35 秒。</p>}
 @case('probe'){<p>{{native()?'Ubuntu 本机自检，仅验证转发链路，不测 Windows 到网关的网络。':'本机通过 192.168.1.4 验证持续 TCP 和两路 UDP 回显。'}}</p>}
+@case('viewer-auto'){<p>验证 UDP → TCP → UDP，记录画面恢复和回切时间。</p>}
+@case('viewer-udp'){<p>全程使用 UDP，检查短时断流后能否恢复画面。</p>}
 @default{<p>仅用于专用测试会话。入口就绪后从 .2 连接 192.168.1.4，转发至 .3。计划结束或取消时会断开该连接。</p>
 @if(vm.profile()==='desk'){<p>请先固定 Host 的 QUIC 端口范围为 48201–48202。</p>}}
 }
@@ -44,7 +48,9 @@
 @if(!vm.profile()){
 <button class="option" [disabled]="!!vm.active() || !vm.writable()" [attr.aria-pressed]="vm.selected()==='tcp-recovery'" (click)="vm.selected.set('tcp-recovery')">TCP 持续连接恢复<i></i></button>
 }
-@if(vm.profile()){
+@if(vm.viewer()){
+  <p>在 .2 断开原直连并运行一次 <code>./scripts/arm-viewer.ps1</code>。助手将打开真实桌面，经 .4 连接 .3，自动协商端口。每轮 48 秒。</p>
+} @else if(vm.profile()){
   <p>自定义计划走独立的内核链路，不支持主动突发。内置场景沿用 35 秒转发模式。</p>
   @if(vm.profile()==='probe'){<small>回显要求首尾无丢包，中间阶段不超过 3 秒且丢包率为 0% 或 100%，末段至少 3 秒。</small>}
 }
@@ -63,7 +69,7 @@
 }
 @if(vm.selected()==='tcp-recovery'){<p>分三轮阻断 TCP 1、3、5 秒。每轮保持原连接并验证 UDP 可达。仅测网络层。</p>}
 @if(!vm.active()){
-<button class="start" [disabled]="vm.pending() || !vm.writable()" (click)="vm.run()">{{vm.profile()?'启动局域网实测':'启动隔离实测'}}</button>
+<button class="start" [disabled]="vm.pending() || !vm.writable()" (click)="vm.run()">{{vm.viewer()?'启动桌面验收':vm.profile()?'启动局域网实测':'启动隔离实测'}}</button>
 }
 </section>
 <section #details tabindex="-1"><lab-report [result]="vm.current()"/></section></div>
