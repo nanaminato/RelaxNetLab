@@ -42,6 +42,9 @@ try {
   assert.ok(await page.getByRole('button',{name:/N10/}).isDisabled());
   await click('启动局域网实测');
   await page.getByText(/入口已就绪/).waitFor();
+  await page.locator('.entry button:first-child').nth(1).click();
+  await click('返回当前实测');
+  await page.getByText(/入口已就绪/).waitFor();
   await click('取消实测');
   await page.getByText('清理已确认').waitFor();
   await page.getByText('合计',{exact:true}).waitFor();
@@ -58,6 +61,36 @@ try {
   }
   await page.setViewportSize({width:375,height:780});
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  // Deterministic comparison fixtures are scoped to this browser after live tests.
+  const sample = (id, scenarioId, delay) => ({
+    runId:id.repeat(8),mode:'linux-isolated',scenarioId,status:'completed',started:'2026-01-01T00:00:00Z',
+    events:[
+      {kind:'stage',sequence:1,atMs:0,lossPercent:0,tcpMs:delay,udpMs:1.2},
+      {kind:'stage',sequence:2,atMs:12010,lossPercent:100,tcpMs:1.8,udpMs:null},
+      {kind:'stage',sequence:3,atMs:15006,lossPercent:0,tcpMs:1.3,udpMs:delay+1.5}
+    ]
+  });
+  await page.route('**/api/v1/gateway/runs',route=>route.fulfill({
+    json:[sample('a','N11',0),sample('b','N11',4),sample('c','N10',9),
+      {...sample('d','N11',6),status:'cancelled'}, {...sample('e','N11',7),mode:'lan-desk'}]
+  }));
+  await click('刷新');
+  const compare=page.getByLabel('同路径同场景对比');
+  await compare.waitFor();
+  assert.equal(await compare.locator('option').count(),2);
+  await compare.selectOption('bbbbbbbb');
+  await page.locator('lab-summary .secondary').first().waitFor();
+  await page.setViewportSize({width:1366,height:900});
+  await page.getByLabel('测试路径').selectOption('');
+  await page.evaluate(()=>window.scrollTo(0,0));
+  await page.screenshot({path:'reports/layout/gateway-example.png'});
+  await page.setViewportSize({width:375,height:780});
+  assert.deepEqual(await page.locator('lab-summary strong').allTextContents(),['0 ms','4 ms','1.2 ms','1.2 ms','1.8 ms','1.8 ms','超时','超时','1.3 ms','1.3 ms','1.5 ms','5.5 ms']);
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  await page.locator('.entry button:first-child').nth(1).click();
+  await page.locator('lab-report p').filter({hasText:'bbbbbbbb'}).first().waitFor();
+  assert.equal(await compare.inputValue(),'');
+  assert.equal(await page.locator('lab-summary .secondary').count(),0);
   await page.goto(pathToFileURL('tools/marker.html').href);
   await page.waitForFunction(()=>{
     const cells=Array.from(document.querySelectorAll('i'));
