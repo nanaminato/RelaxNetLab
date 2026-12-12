@@ -9,7 +9,8 @@ if ($config.Secret -isnot [Security.SecureString]) { throw 'Missing encrypted ga
 $target=$config.Hosts[$HostIndex]
 if (!$target) { throw 'Unknown gateway' }
 $entry=Join-Path $PSScriptRoot 'gateway.py'
-$extra=@($Scenario)
+$Scenario=$Scenario.ToLowerInvariant()
+if ($Scenario -match "^n[0-9]{2}$") { $Scenario=$Scenario.ToUpperInvariant() }
 $OutputEncoding=[Text.UTF8Encoding]::new($false)
-[Net.NetworkCredential]::new('',$config.Secret).Password | python $entry $target $config.User @extra
+[Net.NetworkCredential]::new('',$config.Secret).Password | python $entry $target $config.User $Scenario
 if ($LASTEXITCODE) { throw "Gateway check failed: $Scenario" }

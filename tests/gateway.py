@@ -5,6 +5,7 @@ from pathlib import Path
 import shlex
 import sys
 import uuid
+import datetime
 import zlib
 
 import paramiko
@@ -48,8 +49,20 @@ with paramiko.SSHClient() as client:
     errors = stderr.read().decode()
     status = stdout.channel.recv_exit_status()
     print(output, end="")
+    def save_report():
+        folder = root / "reports" / name
+        folder.mkdir(parents=True)
+        samples = [json.loads(line) for line in output.splitlines() if line.startswith("{")]
+        report = {"mode": "linux-isolated", "id": name, "case": case,
+                  "finished": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+                  "samples": samples, "status": "passed"}
+        (folder / "run.json").write_text(json.dumps(report, indent=2), encoding="utf8")
+        print(f"Report: reports/{name}/run.json")
+
     if case not in ("crash", "expiry"):
         print(errors, file=sys.stderr, end="")
+        if status == 0 and "PASS private gateway cleanup" in output:
+            save_report()
         sys.exit(status)
     if not status or "fault-armed" not in output or (case == "crash" and status != 71):
         raise RuntimeError(f"Incorrect failure status: {status} {errors}")
@@ -59,3 +72,4 @@ with paramiko.SSHClient() as client:
     if state.read().decode().strip() != "inactive":
         raise RuntimeError("Fixture still active")
     print(f"PASS {case}: disposable service inactive")
+    save_report()

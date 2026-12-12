@@ -7,3 +7,5 @@ dist/
 .angular/
 reports/
 *.user
+/.gateway.local.xml
+__pycache__/
