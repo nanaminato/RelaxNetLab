@@ -1,4 +1,9 @@
 """Private, bounded kernel hop for the LAN relay. Loaded alongside lan.py."""
+import asyncio as aio
+from collections import Counter
+import json
+import os
+import socket
 import subprocess
 
 
@@ -77,7 +82,7 @@ class Hop:
         return json.loads(self.channel.recv(4096))
 
 
-def run_packet(profile, plan):
+def run_packet(profile, plan, main):
     if plan["protocol"] not in ("all","tcp","udp") or len(plan["stages"]) != 3:
         raise ValueError("Invalid plan")
     limits = dict(durationMs=40000, lossPercent=100, delayMs=60, jitterMs=30,

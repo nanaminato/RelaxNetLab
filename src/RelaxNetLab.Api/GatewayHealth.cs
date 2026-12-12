@@ -21,6 +21,15 @@ internal sealed class GatewayHealth(string root)
                 UseShellExecute = false, CreateNoWindow = true,
                 ArgumentList = { "-NoProfile", "-NonInteractive", "-File", Path.Combine(root,"scripts","health.ps1") }
             };
+            if (OperatingSystem.IsLinux())
+            {
+                start.FileName = "/usr/bin/python3";
+                start.ArgumentList.Clear();
+                start.ArgumentList.Add("-I");
+                start.ArgumentList.Add("/opt/relaxnetlab/agent/client.py");
+                start.ArgumentList.Add("health");
+                start.Environment.Remove("CREDENTIALS_DIRECTORY");
+            }
             start.Environment.Remove("RELAXNETLAB_TOKEN");
             start.Environment.Remove("RELAXNETLAB_READ_TOKEN");
             using var child = new Process { StartInfo = start };

@@ -6,7 +6,14 @@ internal static class LocalApi
     {
         using var client = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false, UseProxy = false })
         {
-            BaseAddress = new Uri("http://127.0.0.1:5187/api/v1/"),
+            BaseAddress = new Uri(Environment.GetEnvironmentVariable("RELAXNETLAB_SERVER") switch
+            {
+                null or "" => "http://127.0.0.1:5187/api/v1/",
+                "native" => "http://127.0.0.1:5188/api/v1/",
+                var host when Uri.TryCreate(host, UriKind.Absolute, out var uri) && uri.Scheme == "https"
+                    => uri.GetLeftPart(UriPartial.Authority) + "/api/v1/",
+                _ => throw new ArgumentException("Expected an HTTPS server")
+            }),
             Timeout = TimeSpan.FromSeconds(5)
         };
         if (args[0] == "gateway")

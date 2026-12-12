@@ -216,7 +216,7 @@ async def main(profile, scenario, hop=None):
 
 if __name__ == "__main__":
     if sys.argv[2] == "N90":
-        run_packet(sys.argv[1], json.loads(sys.argv[3]))
+        run_packet(sys.argv[1], json.loads(sys.argv[3]), main)
     elif os.geteuid() == 0:
         raise PermissionError("Use an unprivileged SSH account")
     else:

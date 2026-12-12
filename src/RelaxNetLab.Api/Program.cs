@@ -1,9 +1,13 @@
 using RelaxNetLab.Core;
 
-bool preview = OperatingSystem.IsLinux() &&
+bool native = OperatingSystem.IsLinux() && Environment.GetEnvironmentVariable("RELAXNETLAB_NATIVE")=="1";
+bool preview = !native && OperatingSystem.IsLinux() &&
     Environment.GetEnvironmentVariable("RELAXNETLAB_LAN_PREVIEW") == "1";
 string authority = preview ? "192.168.1.4:5187" : "127.0.0.1:5187";
+if (native) authority = "127.0.0.1:5188";
 string origin = "http://" + authority;
+string? external = native ? Environment.GetEnvironmentVariable("RELAXNETLAB_HTTPS_HOST") : null;
+string? owner = native ? Environment.GetEnvironmentVariable("RELAXNETLAB_OWNER") : null;
 var builder = WebApplication.CreateBuilder(new WebApplicationOptions
 {
     Args = args, ContentRootPath = AppContext.BaseDirectory
@@ -12,7 +16,17 @@ builder.WebHost.UseUrls(origin);
 var root = Environment.GetEnvironmentVariable("RELAXNETLAB_ROOT");
 var token = Environment.GetEnvironmentVariable("RELAXNETLAB_TOKEN");
 var readToken = Environment.GetEnvironmentVariable("RELAXNETLAB_READ_TOKEN");
-bool gateway = !preview && root != null && Path.IsPathFullyQualified(root) && File.Exists(Path.Combine(root, ".gateway.local.xml"))
+if (native)
+{
+    root = "/var/lib/relaxnetlab";
+    var credentials = Environment.GetEnvironmentVariable("CREDENTIALS_DIRECTORY")!;
+    token = File.ReadAllText(Path.Combine(credentials,"operator")).Trim();
+    readToken = File.ReadAllText(Path.Combine(credentials,"reader")).Trim();
+    if (string.IsNullOrWhiteSpace(owner) || string.IsNullOrWhiteSpace(external) ||
+        token.Length < 32 || readToken.Length < 32 || token == readToken)
+        throw new InvalidOperationException("Invalid native gateway configuration");
+}
+bool gateway = native || !preview && root != null && Path.IsPathFullyQualified(root) && File.Exists(Path.Combine(root, ".gateway.local.xml"))
     && File.Exists(Path.Combine(root, "tests", "gateway.ps1")) && token is { Length: >= 32 };
 if (gateway)
 {
@@ -33,9 +47,11 @@ var history = new Dictionary<Guid, Session>();
 app.Use(async (context, next) =>
 {
     var request = context.Request;
+    bool remote = native && request.Host.Value == external &&
+        request.Headers["Tailscale-User-Login"].ToString() == owner;
     if ((preview && context.Connection.RemoteIpAddress?.ToString() != "192.168.1.2") ||
-        request.Host.Value != authority ||
-        (request.Headers.ContainsKey("Origin") && request.Headers.Origin.ToString() != origin))
+        (!remote && request.Host.Value != authority) ||
+        (request.Headers.ContainsKey("Origin") && request.Headers.Origin.ToString() != (remote ? "https://" + external : origin)))
     {
         context.Response.StatusCode = 403;
         return;
@@ -123,7 +139,7 @@ api.MapPost("/runs/{id:guid}/cancel", async Task<IResult> (Guid id, HttpRequest 
     }
     return Results.Ok(await session.Completion);
 });
-api.MapGet("/features", () => new { gateway });
+api.MapGet("/features", () => new { gateway, native });
 if (gateway)
 {
     var live = api.MapGroup("/gateway");

@@ -102,6 +102,16 @@ internal sealed class GatewayWorker(string root, GatewayStore store, IHubContext
             start.ArgumentList.Add("-Scenario");
         }
         start.ArgumentList.Add(scenario);
+        if (OperatingSystem.IsLinux())
+        {
+            start.FileName = "/usr/bin/python3";
+            start.ArgumentList.Clear();
+            start.ArgumentList.Add("-I");
+            start.ArgumentList.Add("/opt/relaxnetlab/agent/client.py");
+            start.ArgumentList.Add(scenario);
+            if (profile != null) start.ArgumentList.Add(profile);
+            start.Environment.Remove("CREDENTIALS_DIRECTORY");
+        }
         if (plan != null)
             start.Environment["RELAXNETLAB_PLAN"] = JsonSerializer.Serialize(
                 plan with { Name = "custom" }, JsonSerializerOptions.Web);
