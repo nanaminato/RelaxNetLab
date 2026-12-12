@@ -32,49 +32,6 @@
 <button class="start" [disabled]="vm.pending() || !vm.writable()" (click)="vm.run()">{{vm.profile()?'启动局域网实测':'启动隔离实测'}}</button>
 }
 </section>
-<section>
-@if(vm.current(); as r){
-<div class="row"><h2>{{vm.modes[r.mode]}} · {{r.scenarioId}}</h2><small aria-live="polite">{{vm.labels[r.status]}}</small></div>
-<p>{{vm.time(r.started)}} · {{r.runId.slice(0,8)}}</p>
-@if(r.mode==='lan-desk' || r.mode==='lan-rdp'){
-<details><summary>画面采样编号</summary><code style="overflow-wrap:anywhere;user-select:all">{{r.runId}}</code></details>
-}
-@if(r.scenarioId==='tcp-recovery'){
-<p>解除阻断后等待原连接回显的时间，不含桌面画面测量。</p>
-<div class="sample"><b>断流时长</b><b>额外等待</b><b>重传次数</b></div>
-} @else if(r.mode==='linux-isolated'){
-<div class="sample"><b>阶段</b><b>TCP</b><b>UDP</b></div>
-} @else {
-@if(r.status==='running' && r.events[0]?.kind==='stage'){<p>入口已就绪 · 192.168.1.4</p>}
-@if(r.status==='failed'){<p>请检查端口占用、双向流量、UDP 回退和中断期丢弃计数。</p>}
-<p>累计 UDP 包数 · 上行 / 下行</p>
-<div class="sample"><b>阶段</b><b>转发</b><b>丢弃</b></div>
-}
-@for(e of r.events;track e.sequence){
-@if(e.kind==='tcp-recovery'){
-<div class="sample"><span>{{e.blockedMs}} ms</span><span>{{e.extraWaitMs}} ms</span><span>{{e.retransmissions}}</span></div>
-<small>TCP 回显 {{e.tcpMs}} ms · UDP 对照 {{e.udpMs}} ms</small>
-} @else if(r.scenarioId==='tcp-recovery' && e.tcpMs!==null){
-<p>{{vm.labels[e.kind]}} · TCP {{e.tcpMs}} ms · UDP {{e.udpMs}} ms</p>
-} @else if(e.counts){
-<div class="sample"><span>{{e.atMs}} ms<small>{{e.kind==='totals'?'合计':e.lossPercent?'阻断 UDP':'放行 UDP'}}</small></span>
-<span>{{vm.count(e,vm.up)}} / {{vm.count(e,vm.down)}}</span>
-<span>{{e.counts['udpUpDropped']||0}} / {{e.counts['udpDownDropped']||0}}</span></div>
-} @else if (e.kind==='stage' || e.kind==='baseline' || e.kind==='restored'){
-<div class="sample">
-<span>{{e.kind==='stage'?e.atMs+' ms':vm.labels[e.kind]}}
-@if(e.kind==='stage'){<small>计划丢包 {{e.lossPercent}}%</small>}</span>
-<span [class.lost]="e.tcpMs===null">{{vm.echo(e.tcpMs)}}</span>
-<span [class.lost]="e.udpMs===null">{{vm.echo(e.udpMs)}}</span></div>
-} @else {<div class="event" [class.lost]="e.kind==='cleanup-unconfirmed'">{{vm.labels[e.kind]}}</div>}
-} @empty {<p>正在准备临时网络…</p>}
-} @else {<h2>回显时间线</h2><p>暂无实测记录。选择场景后启动测试。</p>}
-</section></div>
-<section id="history" class="history"><div class="row"><h2><lab-icon name="history"/>最近 50 次实测</h2><button (click)="vm.refresh()">刷新</button></div>
-@for(r of vm.runs();track r.runId){
-<div class="entry"><button (click)="vm.picked.set(r.runId)">{{vm.modes[r.mode]}} · {{r.scenarioId}} · {{vm.time(r.started)}}</button>
-<code>{{r.runId.slice(0,8)}}</code><span>{{vm.labels[r.status]}}</span>
-<button (click)="vm.download(r.runId)">导出 CSV</button></div>
-}
-</section>
+<section #details tabindex="-1"><lab-report [result]="vm.current()"/></section></div>
+<lab-history (selected)="details.focus()"/>
 }

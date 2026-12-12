@@ -1,0 +1,36 @@
+@if(result(); as r){
+<div class="row"><h2>{{modes[r.mode]}} · {{r.scenarioId}}</h2><small class="pill" aria-live="polite">{{labels[r.status]}}</small></div>
+<p>{{time(r.started)}} · {{r.runId.slice(0,8)}}</p>
+@if(r.mode==='lan-desk' || r.mode==='lan-rdp'){
+<details><summary>画面采样编号</summary><code style="overflow-wrap:anywhere;user-select:all">{{r.runId}}</code></details>
+}
+@if(r.scenarioId==='tcp-recovery'){
+<p>解除阻断后等待原连接回显的时间，不含桌面画面测量。</p>
+<div class="sample"><b>断流时长</b><b>额外等待</b><b>重传次数</b></div>
+} @else if(r.mode==='linux-isolated'){
+<div class="sample"><b>阶段</b><b>TCP</b><b>UDP</b></div>
+} @else {
+@if(r.status==='running' && r.events[0]?.kind==='stage'){<p>入口已就绪 · 192.168.1.4</p>}
+@if(r.status==='failed'){<p>请检查端口占用、双向流量、UDP 回退和中断期丢弃计数。</p>}
+<p>累计 UDP 包数 · 上行 / 下行</p>
+<div class="sample"><b>阶段</b><b>转发</b><b>丢弃</b></div>
+}
+@for(e of r.events;track e.sequence){
+@if(e.kind==='tcp-recovery'){
+<div class="sample"><span>{{e.blockedMs}} ms</span><span>{{e.extraWaitMs}} ms</span><span>{{e.retransmissions}}</span></div>
+<small>TCP 回显 {{e.tcpMs}} ms · UDP 对照 {{e.udpMs}} ms</small>
+} @else if(r.scenarioId==='tcp-recovery' && e.tcpMs!==null){
+<p>{{labels[e.kind]}} · TCP {{e.tcpMs}} ms · UDP {{e.udpMs}} ms</p>
+} @else if(e.counts){
+<div class="sample"><span>{{e.atMs}} ms<small>{{e.kind==='totals'?'合计':e.lossPercent?'阻断 UDP':'放行 UDP'}}</small></span>
+<span>{{count(e,up)}} / {{count(e,down)}}</span>
+<span>{{e.counts['udpUpDropped']||0}} / {{e.counts['udpDownDropped']||0}}</span></div>
+} @else if (e.kind==='stage' || e.kind==='baseline' || e.kind==='restored'){
+<div class="sample">
+<span>{{e.kind==='stage'?e.atMs+' ms':labels[e.kind]}}
+@if(e.kind==='stage'){<small>计划丢包 {{e.lossPercent}}%</small>}</span>
+<span [class.lost]="e.tcpMs===null">{{echo(e.tcpMs)}}</span>
+<span [class.lost]="e.udpMs===null">{{echo(e.udpMs)}}</span></div>
+} @else {<div class="event" [class.lost]="e.kind==='cleanup-unconfirmed'">{{labels[e.kind]}}</div>}
+} @empty {<p>正在准备临时网络…</p>}
+} @else {<h2>回显时间线</h2><p>暂无实测记录。选择场景后启动测试。</p>}

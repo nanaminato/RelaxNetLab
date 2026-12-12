@@ -25,11 +25,6 @@ export class GatewayStore {
     this.profile.set(value);
     if(value && ['N10','tcp-recovery'].includes(this.selected())) this.selected.set('N11');
   }
-  count(e:Sample,pattern:RegExp){
-    return Object.entries(e.counts??{}).reduce((n,[k,v])=>n+(pattern.test(k)?v:0),0);
-  }
-  up=/^udp\d+Up$/;
-  down=/^udp\d+Down$/;
   runs=signal<Result[]>([]);
   picked=signal('');
   current=computed(()=>this.runs().find(r=>r.runId===this.picked()) ?? this.runs()[0]);
@@ -133,5 +128,4 @@ export class GatewayStore {
   }
 
   time(value:string){return new Date(value).toLocaleString('zh-CN',{hour12:false});}
-  echo(ms:number|null){return ms===null?'超时':ms+' ms';}
 }

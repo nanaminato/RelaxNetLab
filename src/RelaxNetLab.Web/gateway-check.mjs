@@ -46,6 +46,16 @@ try {
   await page.getByText('清理已确认').waitFor();
   await page.getByText('合计',{exact:true}).waitFor();
   assert.match(await page.locator('small[aria-live]').innerText(),/已取消/);
+  const search=page.getByLabel('筛选实测记录');
+  await search.fill('no-such-record');
+  await page.getByText('没有匹配的实测记录').waitFor();
+  await search.fill(list[0].runId);
+  assert.equal(await page.locator('.entry').count(),1);
+  await search.clear();
+  if(await page.getByText('下一页').isEnabled()){
+    await click('下一页');
+    await click('上一页');
+  }
   await page.setViewportSize({width:375,height:780});
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   await page.goto(pathToFileURL('tools/marker.html').href);

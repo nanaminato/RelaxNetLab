@@ -1,11 +1,13 @@
 import { Component, inject, input } from '@angular/core';
+import { GatewayReport } from './report';
+import { GatewayHistory } from './history';
 import { GatewayStore } from './store';
 import { Scenarios } from '../shared/scenarios';
 import { Icon } from '../shared/icon';
 
 @Component({
   selector:'lab-gateway', templateUrl:'./page.html', styleUrl:'./page.css',
-  imports:[Scenarios, Icon], providers:[GatewayStore]
+  imports:[Scenarios, Icon, GatewayReport, GatewayHistory], providers:[GatewayStore]
 })
 export class GatewayPage {
   readonly vm = inject(GatewayStore);
