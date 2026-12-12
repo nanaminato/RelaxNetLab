@@ -27,8 +27,8 @@ try {
         if($response.StatusCode -ne 202){throw 'start'}
         $id=($response.Content|ConvertFrom-Json).runId
         $cancelled=$false
-        for($i=0;$i -lt 35;$i++){
-            Start-Sleep -Milliseconds 600
+        for($i=0;$i -lt $(if($protocol -eq "all"){400}else{35});$i++){
+            if($protocol -eq "all"){Start-Sleep -Milliseconds 50}else{Start-Sleep -Milliseconds 600}
             $r=Invoke-RestMethod "$base/runs/$id" -Headers $headers
             if($r.status -notin 'running','cancelling'){break}
             if($protocol -eq 'all' -and !$cancelled -and $r.events.Count -ge 1){

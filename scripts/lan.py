@@ -148,8 +148,15 @@ def run(user, profile, scenario):
                     elif profile == "probe":
                         started = time.monotonic()
                         denied = packet and last["lossPercent"]==100
-                        check_stage(stack, streams, stages[-1] or (denied and plan["protocol"]!="tcp"),
-                                    denied and plan["protocol"]!="udp", pending)
+                        # A concurrent cancellation may close the echo sockets first.
+                        # Keep draining SSH until the supervisor confirms cleanup.
+                        try:
+                            check_stage(stack, streams, stages[-1] or (denied and plan["protocol"]!="tcp"),
+                                        denied and plan["protocol"]!="udp", pending)
+                        except (OSError, EOFError, RuntimeError, ValueError):
+                            if not run_id or not flag.exists():
+                                raise
+                            continue
                         if packet:
                             print("Probe elapsed ms",round((time.monotonic()-started)*1000,1),flush=True)
         finally:
@@ -170,7 +177,9 @@ def run(user, profile, scenario):
                 raise RuntimeError("Upstream TCP connection unconfirmed")
             print("PASS upstream TCP connect only")
             return
-        if stages != [False, scenario == "N11", False] or last.get("kind") != "cleanup":
+        expected_stages = ([stage["lossPercent"] == 100 and plan["protocol"] != "tcp"
+                            for stage in plan["stages"]] if packet else [False, scenario == "N11", False])
+        if stages != expected_stages or last.get("kind") != "cleanup":
             raise RuntimeError("Incomplete run")
         if packet:
             counts=last["counts"]

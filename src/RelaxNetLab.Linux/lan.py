@@ -160,7 +160,8 @@ async def main(profile, scenario, hop=None):
     def event(kind):
         print(json.dumps(dict(kind=kind, profile=profile, scenario=scenario,
                               ms=round((time.monotonic()-start)*1000),
-                              udpBlocked=blocked, counts=dict(stats), lossPercent=loss)), flush=True)
+                              udpBlocked=blocked or bool(hop and loss==100 and hop.plan["protocol"]!="tcp"),
+                              counts=dict(stats), lossPercent=loss)), flush=True)
 
     loss = 0
     start = time.monotonic()
