@@ -5,6 +5,8 @@ from pathlib import Path
 import shlex
 import sys
 import uuid
+import os
+import threading
 import datetime
 import zlib
 
@@ -35,6 +37,12 @@ elif sys.argv[3] != "baseline":
         raise ValueError("Unsupported scenario")
     plan = json.loads((root / "scenarios" / (scenario + ".json")).read_text(encoding="utf8"))
     unit.append(json.dumps(plan))
+run_id = os.getenv("RELAXNETLAB_RUN_ID")
+if run_id:
+    if case not in ("N01", "N10", "N11") or str(uuid.UUID(run_id)) != run_id:
+        raise ValueError("Invalid managed run")
+    cancel = root / "reports" / "control" / (run_id + ".cancel")
+    unit.append("managed")
 password = sys.stdin.readline().rstrip("\r\n")
 with paramiko.SSHClient() as client:
     client.load_host_keys(str(Path.home() / ".ssh/known_hosts"))
@@ -44,11 +52,31 @@ with paramiko.SSHClient() as client:
         shlex.join(["sudo", "-S", "-p", "", "--", *unit]), timeout=75)
     stdin.write(password + "\n")
     stdin.flush()
-    stdin.channel.shutdown_write()
-    output = stdout.read().decode()
+    done = threading.Event()
+    if run_id:
+        def watch():
+            while not done.wait(.1):
+                if cancel.exists():
+                    stdin.channel.shutdown_write()
+                    return
+        threading.Thread(target=watch, daemon=True).start()
+    else:
+        stdin.channel.shutdown_write()
+    lines = []
+    try:
+        for line in stdout:
+            lines.append(line)
+            print(line, end="", flush=True)
+    finally:
+        done.set()
+    output = "".join(lines)
     errors = stderr.read().decode()
     status = stdout.channel.recv_exit_status()
-    print(output, end="")
+    if run_id:
+        if status == 0 and "PASS private gateway cleanup" in output:
+            print(json.dumps({"cleanup": True}), flush=True)
+            sys.exit(0)
+        sys.exit(1)
     def save_report():
         folder = root / "reports" / name
         folder.mkdir(parents=True)

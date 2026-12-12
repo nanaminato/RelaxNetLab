@@ -236,7 +236,7 @@ class ControlLost(Exception):
     pass
 
 
-def replay(plan, control):
+def replay(plan, control, managed=False):
     stages = plan["stages"]
     protocol = plan["protocol"]
     if (plan["version"] != 1 or plan["target"] != "lab-01" or
@@ -264,8 +264,13 @@ def replay(plan, control):
             if remaining < 0:
                 raise RuntimeError("Missed stage deadline")
             control.send(json.dumps({"stage": index + 1}).encode())
-            if select.select([control], [], [], remaining)[0]:
+            watched = [control, 0] if managed else [control]
+            ready = select.select(watched, [], [], remaining)[0]
+            if control in ready:
                 raise ControlLost()
+            if 0 in ready:
+                print(json.dumps({"cancelled": True}), flush=True)
+                return
     finally:
         clear()
         baseline()
@@ -286,7 +291,7 @@ with socket.socket(fileno=int(sys.argv[1])) as control:
 """
 
 
-def controlled_run(plan, disconnect=False):
+def controlled_run(plan, disconnect=False, managed=False):
     agent, client = socket.socketpair(socket.AF_UNIX, socket.SOCK_SEQPACKET)
     with agent, client, subprocess.Popen(
             ["python3", "-I", "-c", CONTROLLER, str(client.fileno()), json.dumps(plan),
@@ -299,7 +304,7 @@ def controlled_run(plan, disconnect=False):
             payload, _, flags, _ = agent.recvmsg(4096)
             if flags & socket.MSG_TRUNC:
                 raise ValueError("Oversize request")
-            replay(json.loads(payload), agent)
+            replay(json.loads(payload), agent, managed)
             if disconnect:
                 raise RuntimeError("Failed to detect controller exit")
             agent.send(b'{"finished":true}')
@@ -335,5 +340,5 @@ if __name__ == "__main__":
                 controlled_run({"version": 1, "id": "disconnect", "target": "lab-01", "protocol": "all",
                                 "stages": [{"durationMs": 10000, "lossPercent": 100}]}, True)
             else:
-                controlled_run(json.loads(sys.argv[1]))
+                controlled_run(json.loads(sys.argv[1]), managed=sys.argv[2:] == ["managed"])
     print("PASS private gateway cleanup", flush=True)
