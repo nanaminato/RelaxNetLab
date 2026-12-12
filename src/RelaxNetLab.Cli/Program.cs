@@ -3,7 +3,7 @@ using RelaxNetLab.Core;
 
 try
 {
-    if (args is ["local", ..]) return await LocalApi.Execute(args);
+    if (args is ["local" or "gateway", ..]) return await LocalApi.Execute(args);
     if (args is ["list"])
     {
         foreach (var item in Scenario.Catalog())
