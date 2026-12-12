@@ -91,6 +91,14 @@ try {
   await page.locator('lab-report p').filter({hasText:'bbbbbbbb'}).first().waitFor();
   assert.equal(await compare.inputValue(),'');
   assert.equal(await page.locator('lab-summary .secondary').count(),0);
+  await page.unroute('**/api/v1/gateway/runs');
+  await click('报告中心');
+  await click('网关实测报告');
+  await login(process.env.RELAXNETLAB_READ_TOKEN);
+  await page.getByLabel('筛选实测记录').waitFor();
+  assert.equal(await page.getByLabel('测试路径').count(),0);
+  assert.equal(await page.locator('.start,.stop').count(),0);
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   await page.goto(pathToFileURL('tools/marker.html').href);
   await page.waitForFunction(()=>{
     const cells=Array.from(document.querySelectorAll('i'));

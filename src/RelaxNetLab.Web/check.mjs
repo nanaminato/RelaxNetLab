@@ -9,6 +9,7 @@ try {
   page.on('pageerror', error => {console.error(error); errors.push(error);});
   await page.goto('http://127.0.0.1:5187');
   const click = name => page.getByRole('button',{name}).click();
+  await click('配置预演');
   await click('开始预演');
   await click('取消预演');
   await page.locator('.entry').getByText('已取消').waitFor();

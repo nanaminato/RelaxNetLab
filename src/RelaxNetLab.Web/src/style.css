@@ -103,3 +103,17 @@ lab-scenarios{display:block;margin-top:15px}
   .login{padding:18px}.empty{min-height:100px}
 }
 @media(max-width:420px){.heading button{max-width:none;width:100%;flex:auto}.connection{font-size:0;gap:0}.option{min-height:46px;padding:9px}}
+
+.tabs{display:flex;gap:4px;flex-wrap:wrap;margin:16px 0 20px}
+.tabs button{border:0;background:transparent;color:var(--muted);border-radius:5px;padding:7px 12px}
+.tabs button[aria-pressed=true]{background:var(--soft);color:var(--accent);font-weight:600}
+@media(max-width:940px){
+  nav{flex-wrap:wrap}
+  nav button{font-size:13px;gap:6px;padding:8px}
+}
+@media(max-width:720px){
+  nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+  nav button{padding:8px 2px;gap:4px;font-size:12px;flex-direction:column}
+  nav button[aria-current]:before{height:3px;width:24px;left:calc(50% - 12px);bottom:0}
+  .tabs button{padding:6px 8px;font-size:13px}
+}

@@ -1,4 +1,4 @@
-<h1>Linux 网关实测</h1>
+@if(!reportsOnly()){<h1>Linux 网关实测</h1>}
 @if(vm.error()){<p role="alert">{{vm.error()}}</p>}
 @if(!vm.unlocked()){
 <section class="login"><lab-icon name="key"/><h2>连接本机管理服务</h2>
@@ -8,6 +8,10 @@
 } @else {
 <div class="row tools"><small>{{vm.writable()?'操作员':'只读'}} · {{vm.connected()?'实时同步':'定时刷新'}}</small>
 <button (click)="vm.lock()">锁定</button></div>
+@if(reportsOnly()){
+  <section #archive tabindex="-1"><lab-report [result]="vm.current()"/></section>
+  <lab-history (selected)="archive.focus({preventScroll:true});archive.scrollIntoView({block:'start'})"/>
+} @else {
 @if(vm.active(); as active){
   <aside class="live-run" role="status">
     <lab-icon name="network"/>
@@ -45,4 +49,5 @@
 </section>
 <section #details tabindex="-1"><lab-report [result]="vm.current()"/></section></div>
 <lab-history (selected)="details.focus({preventScroll:true});details.scrollIntoView({block:'start'})"/>
+}
 }

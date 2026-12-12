@@ -8,6 +8,26 @@ try {
   page.setDefaultTimeout(5000);
   const button = name => page.getByRole('button',{name,exact:true});
   await page.goto('http://127.0.0.1:5187');
+  await page.getByText('测试概览').waitFor();
+  await page.getByText('配置示意 · 未探测').waitFor();
+  await page.setViewportSize({width:1366,height:900});
+  mkdirSync('reports/layout',{recursive:true});
+  await page.screenshot({path:'reports/layout/home.png'});
+  await button('网络拓扑').click();
+  await button('MSTSC').click();
+  await page.locator('.ports b').filter({hasText:'3389'}).first().waitFor();
+  assert.equal(await page.locator('.ports b').first().innerText(),'3389');
+  await button('局域网回显').click();
+  await page.getByText('127.0.0.1',{exact:true}).waitFor();
+  for(const width of [320,375,768,1024,1366]){
+    await page.setViewportSize({width,height:850});
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  }
+  await button('报告中心').click();
+  await page.getByLabel('筛选预演记录').waitFor();
+  await page.goBack();
+  await page.locator('.map').waitFor();
+  await button('场景预演').click();
   await page.locator('.hit').waitFor();
   mkdirSync('reports/layout',{recursive:true});
   for (const width of [1366,1024,768,375,320]) {

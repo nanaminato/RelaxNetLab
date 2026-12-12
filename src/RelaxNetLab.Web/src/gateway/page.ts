@@ -11,6 +11,7 @@ import { Icon } from '../shared/icon';
   imports:[Scenarios, Icon, GatewayReport, GatewayHistory], providers:[GatewayStore]
 })
 export class GatewayPage {
+  readonly reportsOnly = input(false);
   readonly progress = progress;
   readonly vm = inject(GatewayStore);
   readonly catalog = input.required<{id:string;name:string}[]>();

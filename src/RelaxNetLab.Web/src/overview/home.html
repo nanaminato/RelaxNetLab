@@ -1,0 +1,18 @@
+<div class="row heading">
+  <div><h1>测试概览</h1><p>查看本次服务的预演进度和局域网测试路径。</p></div>
+  <button class="start" (click)="nav.go('simulation')"><lab-icon name="play"/>{{sim.active()?'查看预演进度':'配置预演'}}</button>
+</div>
+@if(sim.error()){<p role="alert">{{sim.error()}}</p>}
+<div class="cards">
+  <section><h2><lab-icon name="list"/>预演场景</h2><strong>{{sim.catalog().length}}</strong><small>{{sim.active()?'正在预演 '+sim.active()?.scenario?.id:'无运行中预演'}}</small></section>
+  <section><h2><lab-icon name="history"/>已完成预演</h2><strong>{{completed()}} / {{sim.runs().length}}</strong><small>本次服务运行期间</small></section>
+  <section><h2><lab-icon name="network"/>网关控制</h2><strong>{{sim.available()?'已启用':'未启用'}}</strong><small>本机 API 配置</small></section>
+</div>
+<lab-topology [compact]="true"/>
+<section class="recent">
+  <div class="row"><h2><lab-icon name="clock"/>最近预演</h2><button (click)="nav.go('reports')">查看全部记录</button></div>
+  @for(r of sim.runs().slice(0,3);track r.runId){
+    <div class="entry"><button [disabled]="!!sim.active()" (click)="sim.show(r);nav.go('simulation')">{{r.scenario.id}} · {{r.scenario.name}}</button>
+    <code>{{r.runId.slice(0,8)}}</code><span>{{sim.labels[r.status]}}</span><a [href]="'/api/v1/runs/'+r.runId+'.csv'" download>导出 CSV</a></div>
+  } @empty {<p>暂无预演记录。可以先配置场景，查看模拟丢包和恢复过程。</p>}
+</section>
