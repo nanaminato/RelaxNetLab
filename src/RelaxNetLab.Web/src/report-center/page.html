@@ -1,0 +1,11 @@
+<section>
+  <div class="row"><h2><lab-icon name="history"/>预演记录 · {{matches().length}}</h2>
+  <button (click)="sim.refresh()"><lab-icon name="refresh"/>刷新</button></div>
+  <p>时间轴使用模拟时间。预演记录在服务重启后清空。</p>
+  <input type="search" aria-label="筛选预演记录" placeholder="搜索场景、状态或运行编号" #q (input)="query.set(q.value)">
+  @for(r of matches();track r.runId){
+    <div class="entry"><button [disabled]="!!sim.active()" (click)="sim.show(r);nav.go('simulation')">{{r.scenario.id}} · {{r.scenario.name}}</button>
+      <code>{{r.runId.slice(0,8)}}</code><span [class.success]="r.status==='completed'">{{sim.labels[r.status]}}</span>
+      <a [href]="'/api/v1/runs/'+r.runId+'.csv'" download>导出 CSV</a></div>
+  } @empty {<div class="empty"><lab-icon name="history"/>{{query()?'没有匹配的预演记录':'暂无预演记录'}}</div>}
+</section>

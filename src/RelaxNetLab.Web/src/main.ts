@@ -3,7 +3,7 @@ import { bootstrapApplication } from '@angular/platform-browser';
 import { Home } from './overview/home';
 import { Topology } from './overview/topology';
 import { Navigation } from './shared/navigation';
-import { Reports } from './reports/page';
+import { Reports } from './report-center/page';
 import { GatewayPage } from './gateway/page';
 import { SimulationPage } from './simulation/page';
 import { SimulationStore } from './simulation/store';

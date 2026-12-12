@@ -24,6 +24,14 @@ try {
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   await click(/N01/);
   await page.locator('.hit').waitFor({state:'detached'});
+  await click('报告中心');
+  const search=page.getByLabel('筛选预演记录');
+  await search.fill('N11');
+  await page.locator('.entry').getByText('已完成').waitFor();
+  assert.equal(await page.locator('.entry').count(),1);
+  await page.locator('.entry button').click();
+  await page.locator('.hit').waitFor();
+  assert.equal(await page.locator('.event').count(),5);
   assert.deepEqual(errors,[]);
   console.log('PASS Edge: cancel, reload, completion, history, mobile width and baseline');
 } finally { await browser.close(); }
