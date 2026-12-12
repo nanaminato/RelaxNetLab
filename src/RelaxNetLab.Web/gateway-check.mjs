@@ -1,4 +1,5 @@
 import {chromium} from 'playwright-core';
+import {pathToFileURL} from 'node:url';
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 
@@ -41,6 +42,16 @@ try {
   assert.match(await page.locator('small[aria-live]').innerText(),/已取消/);
   await page.setViewportSize({width:375,height:780});
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  await page.goto(pathToFileURL('tools/marker.html').href);
+  await page.waitForFunction(()=>{
+    const cells=Array.from(document.querySelectorAll('i'));
+    if(cells.length!==4 || cells.some(c=>c.offsetWidth!==80))return false;
+    const colors=cells.map(c=>getComputedStyle(c).backgroundColor);
+    if(colors[0]!=='rgb(0, 255, 255)' || colors[3]!=='rgb(255, 0, 255)')return false;
+    window.states??=new Set();
+    window.states.add(colors.slice(1,3).join('/'));
+    return window.states.size===4;
+  });
   assert.deepEqual(failures,[]);
   console.log('PASS Edge operator/read-only, SignalR, CLI visibility, real stage, cancel, cleanup and CSV');
 } finally { await browser.close(); }

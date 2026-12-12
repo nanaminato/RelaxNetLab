@@ -35,6 +35,9 @@
 @if(current(); as r){
 <div class="row"><h2>{{modes[r.mode]}} · {{r.scenarioId}}</h2><small aria-live="polite">{{labels[r.status]}}</small></div>
 <p>{{time(r.started)}} · {{r.runId.slice(0,8)}}</p>
+@if(r.mode==='lan-desk' || r.mode==='lan-rdp'){
+<details><summary>画面采样编号</summary><code style="overflow-wrap:anywhere;user-select:all">{{r.runId}}</code></details>
+}
 @if(r.mode==='linux-isolated'){
 <div class="sample"><b>阶段</b><b>TCP</b><b>UDP</b></div>
 } @else {
