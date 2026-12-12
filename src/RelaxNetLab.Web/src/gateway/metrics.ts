@@ -1,0 +1,51 @@
+import type { Result } from './store';
+
+interface Point {
+  label: string;
+  value: number | null;
+}
+
+export function metrics(run: Result): {title:string; unit:string; points:Point[]} {
+  if (run.scenarioId === 'tcp-recovery') {
+    return {
+      title:'恢复后的额外等待', unit:'ms',
+      points:run.events.filter(e=>e.kind==='tcp-recovery').map(e=>({
+        label:'断流 '+(e.plannedMs! / 1000)+' 秒', value:e.extraWaitMs ?? null
+      }))
+    };
+  }
+  if (run.mode !== 'linux-isolated') {
+    const counts = run.events.filter(e=>e.counts).at(-1)?.counts;
+    return {
+      title:'累计 UDP 丢弃量', unit:'包',
+      points:counts ? [
+        {label:'上行', value:counts['udpUpDropped'] ?? 0},
+        {label:'下行', value:counts['udpDownDropped'] ?? 0}
+      ] : []
+    };
+  }
+  const stages = run.events.filter(e=>e.kind==='stage');
+  return {
+    title:'各阶段回显耗时', unit:'ms',
+    points:stages.flatMap((e,i)=>[
+      {label:(i+1)+' · TCP', value:e.tcpMs},
+      {label:(i+1)+' · UDP', value:e.udpMs}
+    ])
+  };
+}
+
+export function comparable(a:Result,b:Result) {
+  return a.status==='completed' && b.status==='completed' && a.runId!==b.runId &&
+    a.mode===b.mode && a.scenarioId===b.scenarioId;
+}
+
+export function progress(run:Result) {
+  const tcp = run.scenarioId==='tcp-recovery';
+  const stages = run.events.filter(e=>e.kind===(tcp?'tcp-recovery':'stage'));
+  const current = stages.at(-1);
+  if (run.status==='cancelling') return '等待网关确认清理';
+  if (run.events.at(-1)?.kind==='restored') return '正在清理';
+  if (!current) return '正在准备测试';
+  if (tcp) return '已完成 '+stages.length+' / 3 轮';
+  return '阶段 '+stages.length+' / 3 · '+(current.lossPercent ? '正在阻断' : '正常放行');
+}

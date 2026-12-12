@@ -4,6 +4,7 @@
 @if(r.mode==='lan-desk' || r.mode==='lan-rdp'){
 <details><summary>画面采样编号</summary><code style="overflow-wrap:anywhere;user-select:all">{{r.runId}}</code></details>
 }
+<lab-summary [run]="r" [history]="history()"/>
 @if(r.scenarioId==='tcp-recovery'){
 <p>解除阻断后等待原连接回显的时间，不含桌面画面测量。</p>
 <div class="sample"><b>断流时长</b><b>额外等待</b><b>重传次数</b></div>

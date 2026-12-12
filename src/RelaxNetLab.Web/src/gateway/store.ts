@@ -2,7 +2,7 @@ import { Injectable, signal, computed, DestroyRef, inject } from '@angular/core'
 import {HubConnection, HubConnectionBuilder, HttpTransportType} from '@microsoft/signalr';
 
 export interface Sample {
-  blockedMs?:number; extraWaitMs?:number; retransmissions?:number;
+  plannedMs?:number; blockedMs?:number; extraWaitMs?:number; retransmissions?:number;
   counts?:Record<string,number>;
   sequence:number; kind:string; atMs:number|null; tcpMs:number|null; udpMs:number|null; lossPercent:number|null;
 }

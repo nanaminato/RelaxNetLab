@@ -1,2 +1,7 @@
+.live-run{display:flex;align-items:center;gap:14px;flex-wrap:wrap;background:var(--soft);padding:14px 18px;border-radius:10px;margin-bottom:18px;border-left:4px solid var(--accent)}
+.live-run lab-icon{color:var(--accent)}
+.live-run div{flex:1;min-width:160px}
+.live-run small{display:block;margin-top:4px}
+section[tabindex]{scroll-margin-top:76px}
 .tools{margin-bottom:18px}
 select{margin:14px 0 0}

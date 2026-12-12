@@ -1,0 +1,33 @@
+@if(series()[0].points.length){
+<div class="summary">
+  <div class="row">
+    <b>{{series()[0].title}}</b>
+    @if(choices().length){
+      <select aria-label="同路径同场景对比" [value]="other()?.runId || ''" (change)="selected.set($any($event.target).value)">
+        <option value="">选择对比记录</option>
+        @for(r of choices();track r.runId){
+          <option [value]="r.runId">{{time(r.started)}} · {{r.runId.slice(0,8)}}</option>
+        }
+      </select>
+    }
+  </div>
+  @if(other(); as ref){
+    <div class="keys"><small>当前 · {{runId().slice(0,8)}}</small><small>对比 · {{ref.runId.slice(0,8)}}</small></div>
+  }
+  @for(point of series()[0].points;track point.label;let i=$index){
+    <div class="metric">
+      <span>{{point.label}}</span>
+      <div>
+      @for(s of series();track $index){
+        @if(s.points[i];as item){
+          <div class="bar" [class.secondary]="$index===1">
+            <div class="track"><div [style.width.%]="100*(item.value??0)/max()"></div></div>
+            <strong>{{item.value===null?'超时':item.value+' '+s.unit}}</strong>
+          </div>
+        }
+      }
+      </div>
+    </div>
+  }
+</div>
+}

@@ -1,4 +1,5 @@
 import { Component, inject, input } from '@angular/core';
+import { progress } from './metrics';
 import { GatewayReport } from './report';
 import { GatewayHistory } from './history';
 import { GatewayStore } from './store';
@@ -10,6 +11,7 @@ import { Icon } from '../shared/icon';
   imports:[Scenarios, Icon, GatewayReport, GatewayHistory], providers:[GatewayStore]
 })
 export class GatewayPage {
+  readonly progress = progress;
   readonly vm = inject(GatewayStore);
   readonly catalog = input.required<{id:string;name:string}[]>();
   login(field: HTMLInputElement) {

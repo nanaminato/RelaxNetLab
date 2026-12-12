@@ -1,12 +1,14 @@
 import { Component, inject, input } from '@angular/core';
+import { GatewaySummary } from './summary';
 import { GatewayStore, Result } from './store';
 
 @Component({
-  selector:'lab-report', templateUrl:'./report.html', styleUrl:'./report.css'
+  selector:'lab-report', imports:[GatewaySummary], templateUrl:'./report.html', styleUrl:'./report.css'
 })
 export class GatewayReport {
   readonly result = input.required<Result | undefined>();
   private readonly store = inject(GatewayStore);
+  readonly history = this.store.runs;
   readonly modes = this.store.modes;
   readonly labels = this.store.labels;
   readonly time = this.store.time;
