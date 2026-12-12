@@ -21,7 +21,7 @@ export class GatewayHistory {
   readonly matches = computed(() => {
     const q = this.query().trim().toLowerCase();
     return this.vm.runs().filter(r => [
-      r.runId, r.scenarioId, this.vm.modes[r.mode], this.vm.labels[r.status], this.vm.time(r.started)
+      r.runId, r.scenarioId, r.plan?.name, this.vm.modes[r.mode], this.vm.labels[r.status], this.vm.time(r.started)
     ].join(' ').toLowerCase().includes(q));
   });
   readonly pages = computed(() => Math.max(1, Math.ceil(this.matches().length / this.size)));

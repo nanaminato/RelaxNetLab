@@ -34,7 +34,7 @@
 <option value="desk">RelaxDesk · 48200</option><option value="rdp">MSTSC · 3389</option>
 </select>
 @switch(vm.profile()){
-@case(''){<p>仅使用网关临时网络，持续约 35 秒。</p>}
+@case(''){<p>仅使用网关临时网络。内置 N 系列持续约 35 秒。</p>}
 @case('probe'){<p>本机通过 192.168.1.4 验证持续 TCP 和两路 UDP 回显。</p>}
 @default{<p>仅用于专用测试会话。入口就绪后从 .2 连接 192.168.1.4，转发至 .3。第 35 秒或取消时会断开该连接。</p>
 @if(vm.profile()==='desk'){<p>请先固定 Host 的 QUIC 端口范围为 48201–48202。</p>}}
@@ -43,6 +43,18 @@
 <lab-scenarios [items]="catalog()" [selected]="vm.selected()" [disabled]="!!vm.active() || !vm.writable() || vm.pending()" [lan]="!!vm.profile()" (pick)="vm.selected.set($event)" />
 @if(!vm.profile()){
 <button class="option" [disabled]="!!vm.active() || !vm.writable()" [attr.aria-pressed]="vm.selected()==='tcp-recovery'" (click)="vm.selected.set('tcp-recovery')">TCP 持续连接恢复<i></i></button>
+@if(vm.eligible().length){
+  <label>已保存的场景
+    <select aria-label="已保存的场景" [disabled]="!!vm.active() || vm.pending() || !vm.writable()"
+      [value]="vm.custom()?vm.selected():''" (change)="vm.selected.set($any($event.target).value||'N11')">
+      <option value="">选择自定义计划</option>
+      @for(entry of vm.eligible();track entry.key){<option [value]="entry.key">{{entry.plan.name}}</option>}
+    </select>
+  </label>
+  @if(vm.custom();as plan){
+    <p>{{plan.protocol.toUpperCase()}} · @for(s of plan.stages;track $index){<span>{{s.durationMs/1000}} 秒 / {{s.lossPercent}}% </span>}</p>
+  }
+}
 @if(vm.selected()==='tcp-recovery'){<p>分三轮阻断 TCP 1、3、5 秒。每轮保持原连接并验证 UDP 可达。仅测网络层。</p>}
 }
 @if(!vm.active()){

@@ -1,3 +1,4 @@
+import {Library} from './shared/library';
 import {Preferences} from './shared/preferences';
 import {Editor} from './simulation/editor';
 import {Settings} from './settings/page';
@@ -14,7 +15,7 @@ import { Icon } from './shared/icon';
 
 @Component({
   selector:'lab-root', imports:[Editor, Settings, Home, Topology, Reports, GatewayPage, SimulationPage, Icon],
-  providers:[Preferences,SimulationStore,Navigation], templateUrl:'./main.html'
+  providers:[Library,Preferences,SimulationStore,Navigation], templateUrl:'./main.html'
 })
 class Lab {
   readonly sim = inject(SimulationStore);

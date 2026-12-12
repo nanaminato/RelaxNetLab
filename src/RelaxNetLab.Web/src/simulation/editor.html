@@ -1,0 +1,50 @@
+<div class="row heading">
+  <div><h1>场景编辑器</h1><p>保存到当前浏览器，或通过 JSON 文件在设备之间传递计划。</p></div>
+  <div class="actions">
+    <button (click)="file.click()">导入 JSON</button>
+    <input hidden type="file" accept=".json,application/json" #file (change)="importFile(file)">
+    <button [disabled]="!valid()" (click)="download()">导出 JSON</button>
+  </div>
+</div>
+@if(library.error() || message()){<p role="status">{{library.error() || message()}}</p>}
+<div class="grid">
+  <section>
+    <h2><lab-icon name="list"/>阶段配置</h2>
+    <label>场景名称<input maxlength="64" [value]="name()" (input)="name.set($any($event.target).value)"></label>
+    <label>协议<select [value]="protocol()" (change)="protocol.set($any($event.target).value)">
+      <option value="all">TCP + UDP</option><option value="tcp">TCP</option><option value="udp">UDP</option>
+    </select></label>
+    <div class="fields"><small>阶段</small><small>时长（秒）</small><small>丢包率 %</small></div>
+    @for(s of stages();track $index;let i=$index){
+      <div class="fields"><b>{{i+1}}</b>
+        <input type="number" min="1" max="120" [attr.aria-label]="'阶段 '+(i+1)+' 时长'" [value]="s.durationMs/1000" (input)="update(i,'durationMs',$any($event.target).valueAsNumber*1000)">
+        <input type="number" min="0" max="100" [attr.aria-label]="'阶段 '+(i+1)+' 丢包率'" [value]="s.lossPercent" (input)="update(i,'lossPercent',$any($event.target).valueAsNumber)">
+      </div>
+    }
+    <div class="actions">
+      <button [disabled]="!valid()" (click)="save()">{{key()?'保存修改':'保存场景'}}</button>
+      <button (click)="reset()">新建</button>
+    </div>
+  </section>
+  <section>
+    <div class="row"><h2>丢包计划</h2>@if(valid()){<small>共 {{seconds()}} 秒</small>}</div>
+    @if(valid()){<lab-loss-chart [phases]="stages()"/>
+      @if(eligible()){<p>保存后可在「Linux 网关实测」的隔离回显路径选择此计划。</p>}
+      @else {<p>仅可预演。隔离实测要求各阶段至少 2 秒，总计不超过 40 秒，丢包率为 0% 或 100%。</p>}
+    } @else {<p role="alert">请填写名称、1～120 整秒的时长和 0～100 的整数丢包率。</p>}
+    @if(sim.error()){<p role="alert">{{sim.error()}}</p>}
+    <button class="start" [disabled]="!valid() || !!sim.active() || sim.busy()" (click)="run()">{{sim.active()?'已有预演在运行':'运行自定义预演'}}</button>
+    <small>本机 10 倍速模拟，不修改网络。</small>
+  </section>
+</div>
+<section class="history">
+  <div class="row"><h2><lab-icon name="history"/>我的场景</h2><small>{{library.items().length}} 条</small></div>
+  @for(entry of library.items();track entry.key){
+    <div class="record">
+      <div><b>{{entry.plan.name}}</b><small>{{entry.plan.protocol.toUpperCase()}} · {{canRun(entry.plan)?'可隔离实测':'仅预演'}}</small></div>
+      <div class="actions"><button (click)="load(entry.plan,entry.key)">编辑</button>
+      <button (click)="copy(entry.plan)">复制</button>
+      <button (click)="remove(entry.key)">删除</button></div>
+    </div>
+  } @empty {<p>还没有保存的场景。</p>}
+</section>

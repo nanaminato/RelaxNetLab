@@ -3,52 +3,93 @@ import {SimulationStore} from './store';
 import {Navigation} from '../shared/navigation';
 import {LossChart} from './loss-chart';
 import {Icon} from '../shared/icon';
+import {Library, Plan, executable, normalize} from '../shared/library';
+
+const initial:Plan={version:1,id:'N90',target:'lab-01',name:'自定义预演',protocol:'all',
+  stages:[12000,3000,20000].map((durationMs,i)=>({durationMs,lossPercent:i===1?100:0}))};
 
 @Component({
-  selector:'lab-editor', imports:[LossChart,Icon],
-  template:`
-    <h1>场景编辑器</h1>
-    <p>自定义三阶段丢包计划。仅在本机以 10 倍速预演，不会下发到网关。</p>
-    <div class="grid">
-      <section>
-        <h2><lab-icon name="list"/>阶段配置</h2>
-        <label>协议<select [value]="protocol()" (change)="protocol.set($any($event.target).value)">
-          <option value="all">TCP + UDP</option><option value="tcp">TCP</option><option value="udp">UDP</option>
-        </select></label>
-        <div class="fields"><small>阶段</small><small>时长（秒）</small><small>丢包率 %</small></div>
-        @for(s of stages();track $index;let i=$index){
-          <div class="fields"><b>{{i+1}}</b>
-            <input type="number" min="1" max="120" [attr.aria-label]="'阶段 '+(i+1)+' 时长'" [value]="s.durationMs/1000" (input)="update(i,'durationMs',$any($event.target).valueAsNumber*1000)">
-            <input type="number" min="0" max="100" [attr.aria-label]="'阶段 '+(i+1)+' 丢包率'" [value]="s.lossPercent" (input)="update(i,'lossPercent',$any($event.target).valueAsNumber)">
-          </div>
-        }
-      </section>
-      <section>
-        <div class="row"><h2>丢包计划</h2>@if(valid()){<small>共 {{seconds()}} 秒</small>}</div>
-        @if(valid()){<lab-loss-chart [phases]="stages()"/>}
-        @else {<p role="alert">每阶段时长为 1～120 整秒，丢包率为 0～100 的整数。</p>}
-        @if(sim.error()){<p role="alert">{{sim.error()}}</p>}
-        <button class="start" [disabled]="!valid() || !!sim.active() || sim.busy()" (click)="run()">{{sim.active()?'已有预演在运行':'运行自定义预演'}}</button>
-      </section>
-    </div>`,
+  selector:'lab-editor', imports:[LossChart,Icon],templateUrl:'./editor.html',
   styles:`.fields{display:grid;grid-template-columns:38px 1fr 1fr;gap:8px;align-items:center}
-    input{min-width:0}label{display:block;margin:18px 0}`
+    input{min-width:0}input[hidden]{display:none}label{display:block;margin:14px 0}
+    .actions,.record{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+    .record{justify-content:space-between;padding:12px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
+    .record small,button+small{display:block;margin-top:6px}`
 })
 export class Editor {
   readonly sim=inject(SimulationStore);
   readonly nav=inject(Navigation);
-  readonly protocol=signal('all');
-  readonly stages=signal([12000,3000,20000].map((durationMs,i)=>({durationMs,lossPercent:i===1?100:0})));
+  readonly library=inject(Library);
+  readonly key=signal('');
+  readonly name=signal(initial.name);
+  readonly protocol=signal(initial.protocol);
+  readonly stages=signal(initial.stages);
+  readonly message=signal('');
+  readonly canRun=executable;
   readonly seconds=computed(()=>this.stages().reduce((n,s)=>n+s.durationMs/1000,0));
-  readonly valid=computed(()=>this.stages().every(s=>Number.isInteger(s.durationMs/1000)&&s.durationMs>=1000&&s.durationMs<=120000&&Number.isInteger(s.lossPercent)&&s.lossPercent>=0&&s.lossPercent<=100));
+  readonly draft=computed<Plan>(()=>({...initial,name:this.name(),protocol:this.protocol(),stages:this.stages()}));
+  readonly valid=computed(()=>{try{normalize(this.draft());return true;}catch{return false;}});
+  readonly eligible=computed(()=>this.valid() && executable(this.draft()));
 
   update(i:number,key:'durationMs'|'lossPercent',value:number){
     this.stages.update(stages=>stages.map((s,j)=>j===i?{...s,[key]:value}:s));
   }
 
+  load(plan:Plan,key=''){
+    this.key.set(key);
+    this.name.set(plan.name);
+    this.protocol.set(plan.protocol);
+    this.stages.set(plan.stages);
+    this.message.set('');
+    window.scrollTo(0,0);
+  }
+
+  reset(){this.load(initial);}
+
+  save(){
+    try{
+      const plan=normalize(this.draft());
+      this.load(plan,this.library.save(this.key(),plan));
+      this.message.set('已保存 · '+plan.name);
+    }catch(e){this.message.set(String(e));}
+  }
+
+  copy(plan:Plan){
+    this.load({...plan,name:plan.name.slice(0,58)+' 副本'});
+    this.message.set('已复制到编辑器，保存后创建独立场景。');
+  }
+
+  remove(key:string){
+    if(!confirm('删除当前浏览器中的这条场景？已生成的报告会保留。'))return;
+    try{
+      this.library.remove(key);
+      if(key===this.key())this.reset();
+      this.message.set('已删除场景');
+    }catch(e){this.message.set(String(e));}
+  }
+
+  async importFile(input:HTMLInputElement){
+    const file=input.files?.[0];
+    input.value='';
+    if(!file)return;
+    try{
+      if(file.size>65536)throw new Error('文件不能超过 64 KiB');
+      this.load(normalize(JSON.parse(await file.text())));
+      this.message.set('已导入草稿，保存后加入场景库。');
+    }catch(e){this.message.set(e instanceof SyntaxError?'JSON 格式无效':String(e));}
+  }
+
+  download(){
+    const link=document.createElement('a');
+    link.href=URL.createObjectURL(new Blob([JSON.stringify(normalize(this.draft()),null,2)],{type:'application/json'}));
+    link.download='N90.json';
+    link.click();
+    setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+  }
+
   async run(){
     if(!this.valid())return;
-    const run=await this.sim.action(undefined,{id:'N90',name:'自定义预演',protocol:this.protocol(),target:'lab-01',stages:this.stages()});
+    const run=await this.sim.action(undefined,normalize(this.draft()));
     if(run && this.nav.page()==='editor')this.nav.go('simulation');
   }
 }

@@ -8,7 +8,7 @@
 @if(vm.error()){<p role="alert">{{vm.error()}}</p>}
 <div class="grid">
 <section><h2><lab-icon name="list"/>选择场景</h2>
-@if(vm.selected()==='N90'){<p>当前报告 · N90 自定义预演</p>}
+@if(vm.selected()==='N90'){<p>当前报告 · N90 {{vm.plan()?.name}}</p>}
 <lab-scenarios [items]="vm.catalog()" [selected]="vm.selected()" [disabled]="!!vm.active() || vm.busy()" (pick)="vm.choose($event)"/>
 </section>
 <section>

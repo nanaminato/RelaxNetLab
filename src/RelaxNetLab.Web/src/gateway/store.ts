@@ -1,3 +1,4 @@
+import {Library, Plan, executable} from '../shared/library';
 import { Injectable, signal, computed, DestroyRef, inject } from '@angular/core';
 import {HubConnection, HubConnectionBuilder, HttpTransportType} from '@microsoft/signalr';
 
@@ -7,7 +8,7 @@ export interface Sample {
   sequence:number; kind:string; atMs:number|null; tcpMs:number|null; udpMs:number|null; lossPercent:number|null;
 }
 export interface Result {
-  mode:string; runId:string; scenarioId:string; started:string; status:string; events:Sample[];
+  plan?:Plan; mode:string; runId:string; scenarioId:string; started:string; status:string; events:Sample[];
 }
 
 @Injectable()
@@ -20,10 +21,13 @@ export class GatewayStore {
   connected=signal(false);
   selected=signal('N11');
   profile=signal('');
+  readonly library=inject(Library);
+  readonly eligible=computed(()=>this.library.items().filter(r=>executable(r.plan)));
+  readonly custom=computed(()=>this.eligible().find(r=>r.key===this.selected())?.plan);
   modes:Record<string,string>={'linux-isolated':'隔离回显','lan-probe':'局域网回显','lan-desk':'RelaxDesk','lan-rdp':'MSTSC'};
   choose(value:string){
     this.profile.set(value);
-    if(value && ['N10','tcp-recovery'].includes(this.selected())) this.selected.set('N11');
+    if(value && !['N01','N11'].includes(this.selected())) this.selected.set('N11');
   }
   runs=signal<Result[]>([]);
   picked=signal('');
@@ -113,6 +117,7 @@ export class GatewayStore {
     this.pending.set(true);
     try{
       const response=cancel?await this.api('runs/'+cancel.runId+'/cancel',{}):
+        this.custom() && !this.profile() ? await this.api('custom',this.custom()) :
         await this.api('runs',{scenarioId:this.selected(),profile:this.profile()||null});
       this.picked.set((await response.json()).runId);
       await this.refresh();

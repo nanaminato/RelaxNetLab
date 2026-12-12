@@ -6,7 +6,7 @@
   <input type="search" aria-label="筛选实测记录" placeholder="搜索场景、路径、状态或运行编号" #search (input)="query.set(search.value)">
   @for(r of visible();track r.runId){
     <div class="entry" [class.chosen]="vm.current()?.runId===r.runId">
-      <button (click)="select(r.runId)">{{vm.modes[r.mode]}} · {{r.scenarioId}} · {{vm.time(r.started)}}</button>
+      <button (click)="select(r.runId)">{{vm.modes[r.mode]}} · {{r.plan?.name || r.scenarioId}} · {{vm.time(r.started)}}</button>
       <code>{{r.runId.slice(0,8)}}</code><span [class.success]="r.status==='completed'">{{vm.labels[r.status]}}</span>
       <button (click)="vm.download(r.runId)">导出 CSV</button>
     </div>

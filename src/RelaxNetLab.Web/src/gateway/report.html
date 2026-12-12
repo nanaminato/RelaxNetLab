@@ -1,6 +1,11 @@
 @if(result(); as r){
 <div class="row"><h2>{{modes[r.mode]}} · {{r.scenarioId}}</h2><small class="pill" aria-live="polite">{{labels[r.status]}}</small></div>
 <p>{{time(r.started)}} · {{r.runId.slice(0,8)}}</p>
+@if(r.plan;as plan){
+  <p style="overflow-wrap:anywhere">{{plan.name}} · {{plan.protocol.toUpperCase()}}
+    @for(s of plan.stages;track $index){<span> · {{s.durationMs/1000}} 秒 / {{s.lossPercent}}%</span>}
+  </p>
+}
 @if(r.mode==='lan-desk' || r.mode==='lan-rdp'){
 <details><summary>画面采样编号</summary><code style="overflow-wrap:anywhere;user-select:all">{{r.runId}}</code></details>
 }

@@ -36,7 +36,10 @@ export function metrics(run: Result): {title:string; unit:string; points:Point[]
 
 export function comparable(a:Result,b:Result) {
   return a.status==='completed' && b.status==='completed' && a.runId!==b.runId &&
-    a.mode===b.mode && a.scenarioId===b.scenarioId;
+    a.mode===b.mode && a.scenarioId===b.scenarioId &&
+    (a.scenarioId!=='N90' || (!!a.plan && !!b.plan && a.plan.protocol===b.plan.protocol &&
+      a.plan.stages.length===b.plan.stages.length && a.plan.stages.every((s,i)=>
+        s.durationMs===b.plan!.stages[i].durationMs && s.lossPercent===b.plan!.stages[i].lossPercent)));
 }
 
 export function progress(run:Result) {

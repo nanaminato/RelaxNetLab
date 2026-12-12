@@ -79,7 +79,7 @@ lab-scenarios{display:block;margin-top:15px}
 .event{display:flex;margin:10px 0 0;padding:10px 0 0}
 .event code{min-width:46px;color:var(--accent)}
 .entry{grid-template-columns:minmax(0,1fr) auto auto auto;font-size:13px}
-.entry button{padding:0;text-align:left;justify-content:start}
+.entry button{overflow-wrap:anywhere;min-width:0;padding:0;text-align:left;justify-content:start}
 .entry button:last-child{justify-self:end}
 .history .row{margin-bottom:12px}
 @media(max-width:1090px){

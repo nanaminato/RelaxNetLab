@@ -12,6 +12,12 @@ try {
   page.on('response',r=>{if(r.status()>=400)console.log(r.status(),new URL(r.url()).pathname);});
   await page.goto('http://127.0.0.1:5187');
   const click=name=>page.getByRole('button',{name,exact:true}).click();
+  await click('场景编辑器');
+  await page.getByLabel('场景名称').fill('隔离联调');
+  for(let n=1;n<=3;n++)await page.getByLabel('阶段 '+n+' 时长').fill('2');
+  await page.getByLabel('协议').selectOption('udp');
+  await click('保存场景');
+  await page.getByText(/已保存 · 隔离联调/).waitFor();
   await click('Linux 网关实测');
   async function login(token){
     await page.getByLabel('访问令牌').fill(token);
@@ -22,6 +28,13 @@ try {
   assert.ok(await page.getByText('启动隔离实测').isDisabled());
   await click('锁定');
   await login(process.env.RELAXNETLAB_TOKEN);
+  await page.getByLabel('已保存的场景').selectOption({label:'隔离联调'});
+  await click('启动隔离实测');
+  await page.locator('lab-report').getByText(/隔离联调/).waitFor();
+  await page.locator('lab-report').getByText('已完成',{exact:true}).waitFor();
+  await page.locator('lab-report').getByText('清理已确认').waitFor();
+  await page.getByLabel('已保存的场景').selectOption('');
+  await page.locator('.option[aria-pressed=true]').filter({hasText:'N11'}).waitFor();
   await click('启动隔离实测');
   await page.getByText('计划丢包 0%').first().waitFor();
   const list=JSON.parse(execFileSync('dotnet',['src/RelaxNetLab.Cli/bin/Debug/net11.0/RelaxNetLab.Cli.dll','gateway','list'],{encoding:'utf8'}));
