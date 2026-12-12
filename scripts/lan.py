@@ -46,9 +46,21 @@ def check_stage(stack, streams, blocked):
             raise ValueError("Unexpected UDP response")
 
 
+def verify_path(counts, scenario):
+    if not all(counts.get(key) for key in ("tcpUpBytes", "tcpDownBytes")):
+        raise RuntimeError("Missing bidirectional TCP evidence")
+    ports = [3389, 48201, 48202]
+    if not any(counts.get(f"udp{port}Up") and counts.get(f"udp{port}Down") for port in ports):
+        raise RuntimeError("Missing bidirectional UDP evidence, check fallback or bypass")
+    if scenario == "N11" and not any(counts.get(k) for k in ("udpUpDropped", "udpDownDropped")):
+        raise RuntimeError("No UDP traffic observed during interruption")
+
+
 def run(user, profile, scenario):
-    if profile not in ("probe", "desk", "rdp") or scenario not in ("N01", "N11"):
+    if profile not in ("probe", "desk", "rdp") or scenario not in ("N01", "N11", "CHECK"):
         raise ValueError("Unknown LAN case")
+    if scenario == "CHECK" and profile == "probe":
+        raise ValueError("Select desk or rdp for route checks")
     source = (ROOT / "src/RelaxNetLab.Linux/lan.py").read_bytes()
     blob = base64.b64encode(zlib.compress(source)).decode("ascii")
     loader = f"import zlib,base64;exec(zlib.decompress(base64.b64decode('{blob}')))"
@@ -76,17 +88,34 @@ def run(user, profile, scenario):
                 report.flush()
                 if last["kind"] == "stage":
                     stages.append(last["udpBlocked"])
-                    if profile == "probe":
+                    if scenario == "CHECK":
+                        port = 48200 if profile == "desk" else 3389
+                        with socket.create_connection((ENTRY, port), 6) as conn:
+                            conn.recv(1)
+                        control.channel.shutdown_write()
+                    elif profile == "probe":
                         check_stage(stack, streams, stages[-1])
         finally:
             control.channel.shutdown_write()
         errors = err.read().decode()
         if out.channel.recv_exit_status() or errors:
             raise RuntimeError(errors or "Relay failed")
+        if scenario == "CHECK":
+            if last.get("kind") != "cleanup" or last["counts"].get("tcpConnected") != 1:
+                raise RuntimeError("Upstream TCP connection unconfirmed")
+            print("PASS upstream TCP connect only")
+            return
         if stages != [False, scenario == "N11", False] or last.get("kind") != "cleanup":
             raise RuntimeError("Incomplete run")
         if profile == "probe":
-            print("PASS persistent TCP and two UDP mappings")
+            counts = last["counts"]
+            expected = 2 if scenario == "N11" else 0
+            for key in ("udpUpDropped", "udpDownDropped"):
+                if counts.get(key, 0) != expected:
+                    raise RuntimeError(f"Unexpected {key}")
+            print("PASS persistent TCP, two UDP mappings and bidirectional counters")
+        else:
+            verify_path(last["counts"], scenario)
 
 
 if __name__ == "__main__":

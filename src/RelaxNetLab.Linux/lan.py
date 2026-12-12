@@ -25,11 +25,12 @@ async def copy_stream(reader, writer, stats, key):
 async def main(profile, scenario):
     target = "127.0.0.1" if profile == "probe" else SERVER
     tcp, ports = PROFILES[profile]
-    if scenario not in ("N01", "N11"):
+    if scenario not in ("N01", "N11", "CHECK"):
         raise ValueError("Unsupported loss model")
     loop = aio.get_running_loop()
     stats = Counter()
     sessions = set()
+    echo_peers = set()
     sockets = []
     servers = []
     stopped = aio.Event()
@@ -46,6 +47,10 @@ async def main(profile, scenario):
                 return
             sessions.add(current)
             remote, upstream = await aio.wait_for(aio.open_connection(target, tcp), 4)
+            stats["tcpConnected"] += 1
+            if scenario == "CHECK":
+                stopped.set()
+                return
             tasks = [aio.create_task(copy_stream(reader, upstream, stats, "tcpUpBytes")),
                      aio.create_task(copy_stream(remote, writer, stats, "tcpDownBytes"))]
             await aio.gather(*tasks)
@@ -73,6 +78,7 @@ async def main(profile, scenario):
 
         def reply():
             data, peer = sock.recvfrom(65535)
+            echo_peers.add((sock, peer))
             sock.sendto(data, peer)
 
         loop.add_reader(sock, reply)
@@ -135,10 +141,14 @@ async def main(profile, scenario):
             for port in ports:
                 echo_udp(port)
         servers.append(await aio.start_server(accept, ENTRY, tcp, reuse_address=True))
-        for port in ports:
-            bind_udp(port)
+        if scenario != "CHECK":
+            for port in ports:
+                bind_udp(port)
         start = time.monotonic()
         for deadline, blocked in [(12, False), (15, scenario == "N11"), (35, False)]:
+            if blocked:
+                for sock, peer in echo_peers:
+                    sock.sendto(b"reverse-check", peer)
             event("stage")
             try:
                 await aio.wait_for(stopped.wait(), max(0, start+deadline-time.monotonic()))
