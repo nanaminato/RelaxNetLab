@@ -135,7 +135,64 @@ def baseline():
     print(json.dumps({"baseline_ms": result}), flush=True)
 
 
+def clear():
+    for port in ("front", "back"):
+        if "netem" in execute("tc", "qdisc", "show", "dev", port):
+            execute("tc", "qdisc", "del", "dev", port, "root")
+
+
+def apply(protocol, loss):
+    clear()
+    if loss == 0:
+        return
+    for port in ("front", "back"):
+        if protocol == "all":
+            parent = ["root"]
+        else:
+            execute("tc", "qdisc", "add", "dev", port, "root", "handle", "1:", "prio",
+                    "bands", "2", "priomap", *(["0"] * 16))
+            parent = ["parent", "1:2"]
+        execute("tc", "qdisc", "add", "dev", port, *parent, "handle", "10:", "netem", "loss", "100%")
+        if protocol != "all":
+            execute("tc", "filter", "add", "dev", port, "protocol", "ip", "parent", "1:",
+                    "flower", "ip_proto", protocol, "classid", "1:2")
+
+
+def replay(plan):
+    stages = plan["stages"]
+    protocol = plan["protocol"]
+    if (plan["version"] != 1 or plan["target"] != "lab-01" or
+            protocol not in ("all", "udp", "tcp") or not 1 <= len(stages) <= 10 or
+            any(type(s["durationMs"]) is not int or not 1500 <= s["durationMs"] <= 40000 or
+                s["lossPercent"] not in (0, 100) for s in stages) or
+            sum(s["durationMs"] for s in stages) > 40000):
+        raise ValueError("Unsupported isolated probe plan")
+    start = time.monotonic()
+    elapsed = 0
+    try:
+        for index, stage in enumerate(stages):
+            loss = stage["lossPercent"]
+            apply(protocol, loss)
+            actual = round(1000 * (time.monotonic() - start))
+            result = probe()
+            print(json.dumps(dict(scenario=plan["id"], sequence=index + 1,
+                                  planned_ms=elapsed, applied_ms=actual, echo_ms=result)), flush=True)
+            for name, value in result.items():
+                if (value is None) != (loss == 100 and protocol in ("all", name)):
+                    raise RuntimeError(f"Unexpected {name} delivery")
+            elapsed += stage["durationMs"]
+            remaining = start + elapsed / 1000 - time.monotonic()
+            if remaining < 0:
+                raise RuntimeError("Missed stage deadline")
+            time.sleep(remaining)
+    finally:
+        clear()
+        baseline()
+
+
 if __name__ == "__main__":
     with topology(), echo_server():
         baseline()
+        if len(sys.argv) > 1:
+            replay(json.loads(sys.argv[1]))
     print("PASS private gateway cleanup", flush=True)

@@ -1,5 +1,6 @@
 """Windows SSH test launcher. Password arrives only through stdin."""
 import base64
+import json
 from pathlib import Path
 import shlex
 import sys
@@ -16,6 +17,14 @@ unit = ["systemd-run", "--quiet", "--pipe", "--collect", "--wait",
         "-p", "RuntimeMaxSec=60", "-p", "TimeoutStopSec=3", "-p", "KillMode=control-group",
         "-p", "ProtectHome=yes", "-p", "PrivateTmp=yes", "-p", "NoNewPrivileges=yes",
         "/usr/bin/python3", "-I", "-c", loader]
+if len(sys.argv) != 4:
+    raise ValueError("Expected host, user and scenario")
+if sys.argv[3] != "baseline":
+    scenario = sys.argv[3]
+    if scenario not in ("N01", "N10", "N11"):
+        raise ValueError("Unsupported scenario")
+    plan = json.loads((root / "scenarios" / (scenario + ".json")).read_text(encoding="utf8"))
+    unit.append(json.dumps(plan))
 password = sys.stdin.readline().rstrip("\r\n")
 with paramiko.SSHClient() as client:
     client.load_host_keys(str(Path.home() / ".ssh/known_hosts"))
