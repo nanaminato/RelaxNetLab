@@ -99,14 +99,16 @@ while True:
                 loop.unregister(s)
                 s.close()
         else:
-            body, addr = s.recvfrom(256)
+            body, addr = s.recvfrom(1200)
             s.sendto(body, addr)
 """
 
 PROBE = """
-import json, socket, time
+import json, socket, time, sys
 results = {}
 for name, typ in [('tcp',socket.SOCK_STREAM), ('udp',socket.SOCK_DGRAM)]:
+    if name == 'udp' and sys.argv[1] == 'tcp':
+        continue
     with socket.socket(type=typ) as s:
         s.settimeout(.4)
         start = time.monotonic()
@@ -134,8 +136,9 @@ def echo_server():
             p.wait(timeout=3)
 
 
-def probe():
-    return json.loads(execute(*peer("client", "python3", "-I", "-c", PROBE)))
+def probe(tcp_only=False):
+    return json.loads(execute(*peer("client", "python3", "-I", "-c", PROBE,
+                                   "tcp" if tcp_only else "both")))
 
 
 def baseline():
@@ -321,6 +324,88 @@ def calibrate():
         baseline()
 
 
+TRAIN = """
+import json, socket, sys, time
+burst = int(sys.argv[1])
+count = burst or 64
+times = {}
+delays = []
+arrivals = []
+with socket.socket(type=socket.SOCK_DGRAM) as s:
+    s.connect(('192.0.2.1',48100))
+    s.setblocking(False)
+    start = time.monotonic()
+    while len(arrivals) < count:
+        now = time.monotonic()
+        if now-start >= 1.25:
+            break
+        while len(times) < count and (burst or now-start >= len(times)*.005):
+            seq = len(times)
+            times[seq] = time.monotonic()
+            s.send(seq.to_bytes(2,'big') + bytes(998))
+        try:
+            seq = int.from_bytes(s.recv(1200)[:2],'big')
+            received = time.monotonic()
+            arrivals.append(received)
+            delays.append((received-times[seq])*1000)
+        except BlockingIOError:
+            time.sleep(.0005)
+    delays.sort()
+    result = dict(sent=len(times), received=len(delays))
+    if delays:
+        result.update(p50Us=round(delays[(len(delays)-1)//2]*1000),
+                      p95Us=round(delays[(95*len(delays)-1)//100]*1000))
+    if burst and len(arrivals)>=8 and arrivals[-1]-arrivals[0]>.005:
+        result['payloadKbps'] = round((len(arrivals)-1)*8/(arrivals[-1]-arrivals[0]))
+    print(json.dumps(result))
+"""
+
+
+def impairment(stage):
+    limits = dict(delayMs=60, jitterMs=30, rateMbps=100, burstPackets=96, queuePackets=256, lossPercent=100)
+    for key, maximum in limits.items():
+        value = stage.get(key, 0)
+        if type(value) is not int or not 0 <= value <= maximum:
+            raise ValueError("Invalid impairment")
+    if stage.get("jitterMs",0) > stage.get("delayMs",0):
+        raise ValueError("Jitter exceeds delay")
+    return any(stage.get(k,0) for k in limits if k != "lossPercent") or stage["lossPercent"] not in (0,100)
+
+
+def configure(protocol, stage):
+    # Recreate the private queue so no rate, delay or backlog leaks across stages.
+    clear()
+    prepare(protocol)
+    parent = "root" if protocol == "all" else "parent 1:2"
+    options = ["limit", str(stage.get("queuePackets") or 256)]
+    if stage.get("delayMs"):
+        options.extend(["delay", str(stage["delayMs"])+"ms"])
+        if stage.get("jitterMs"):
+            options.append(str(stage["jitterMs"])+"ms")
+    options.extend(["loss", str(stage["lossPercent"])+"%"])
+    if stage.get("rateMbps"):
+        options.extend(["rate", str(stage["rateMbps"])+"mbit"])
+    commands = [f"qdisc change dev {port} {parent} handle 10: netem " + " ".join(options)
+                for port in ("front","back")]
+    execute("tc", "-batch", "-", data=chr(10).join(commands)+chr(10))
+
+
+def measure_impairment(stage):
+    with subprocess.Popen(peer("client","python3","-I","-c",TRAIN,str(stage.get("burstPackets",0))),
+                          stdout=subprocess.PIPE, text=True) as train:
+        result = probe(tcp_only=True)
+        output, _ = train.communicate(timeout=2)
+        if train.returncode:
+            raise RuntimeError("Missing UDP measurements")
+    stats = json.loads(output)
+    result["udp"] = stats["p50Us"]/1000 if stats["received"] else None
+    for port in ("front","back"):
+        queues = json.loads(execute("tc","-j","-s","qdisc","show","dev",port))
+        queue = next(q for q in queues if q["kind"] == "netem")
+        stats[port+"Drops"] = queue["drops"]
+    return result, stats
+
+
 class ControlLost(Exception):
     pass
 
@@ -331,21 +416,29 @@ def replay(plan, control, managed=False):
     if (plan["version"] != 1 or plan["target"] != "lab-01" or
             protocol not in ("all", "udp", "tcp") or not 1 <= len(stages) <= 10 or
             any(type(s["durationMs"]) is not int or not 1500 <= s["durationMs"] <= 40000 or
-                s["lossPercent"] not in (0, 100) for s in stages) or
+                (impairment(s) and (plan["id"] != "N90" or s["durationMs"] < 3000)) for s in stages) or
             sum(s["durationMs"] for s in stages) > 40000):
         raise ValueError("Unsupported isolated probe plan")
     elapsed = 0
     try:
-        prepare(protocol)
+        advanced = any(impairment(s) for s in stages)
+        if not advanced:
+            prepare(protocol)
         start = time.monotonic()
         for index, stage in enumerate(stages):
             loss = stage["lossPercent"]
-            set_loss(protocol, loss)
+            if advanced:
+                configure(protocol, stage)
+            else:
+                set_loss(protocol, loss)
             actual = round(1000 * (time.monotonic() - start))
-            result = probe()
-            print(json.dumps(dict(scenario=plan["id"], sequence=index + 1,
+            measured = impairment(stage)
+            result, stats = measure_impairment(stage) if measured else (probe(), None)
+            print(json.dumps(dict(counts=stats, scenario=plan["id"], sequence=index + 1,
                                   planned_ms=elapsed, applied_ms=actual, loss_percent=loss, echo_ms=result)), flush=True)
             for name, value in result.items():
+                if measured and protocol in ("all", name):
+                    continue
                 if (value is None) != (loss == 100 and protocol in ("all", name)):
                     raise RuntimeError(f"Unexpected {name} delivery")
             elapsed += stage["durationMs"]

@@ -20,6 +20,17 @@ foreach (var s in catalog)
     Check(result.Status == "completed" && result.Csv().Contains("simulation,4,35000,restored,0"));
 }
 var sample = catalog[0];
+foreach (var stage in new Stage[] {
+    new(3000, 20) { JitterMs = 5 },
+    new(3000, 10) { DelayMs = 61 },
+    new(3000, 0) { RateMbps = 101 },
+    new(3000, 0) { QueuePackets = 257 },
+    new(3000, 0) { BurstPackets = 97 }
+})
+{
+    try { (sample with { Stages = [stage] }).Validate(); Check(false); }
+    catch (InvalidDataException) { Check(true); }
+}
 foreach (var invalid in new[] { sample with { Version = 2 }, sample with { Target = "*" },
     sample with { Stages = [] }, sample with { Stages = [new(0, 10)] },
     sample with { Stages = [new(1, 101)] }, sample with { Protocol = "any" },

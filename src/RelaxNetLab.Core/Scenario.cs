@@ -4,7 +4,18 @@ using System.Text.RegularExpressions;
 
 namespace RelaxNetLab.Core;
 
-public sealed record Stage(int DurationMs, int LossPercent);
+public sealed record Stage(int DurationMs, int LossPercent)
+{
+    public int DelayMs { get; init; }
+    public int JitterMs { get; init; }
+    public int RateMbps { get; init; }
+    public int BurstPackets { get; init; }
+    public int QueuePackets { get; init; }
+
+    [JsonIgnore]
+    public bool Advanced => DelayMs != 0 || RateMbps != 0 || BurstPackets != 0 ||
+        QueuePackets != 0 || LossPercent is > 0 and < 100;
+}
 
 public sealed record Scenario(int Version, string Id, string Name, string Target, string Protocol, Stage[] Stages)
 {
@@ -36,7 +47,10 @@ public sealed record Scenario(int Version, string Id, string Name, string Target
             Protocol is not ("all" or "udp" or "tcp"))
             throw new InvalidDataException("Expected a logical target and all, udp or tcp");
         if (Stages is not { Length: >= 1 and <= 100 } ||
-            Stages.Any(s => s is null || s.DurationMs is < 1 or > 120000 || s.LossPercent is < 0 or > 100) ||
+            Stages.Any(s => s is null || s.DurationMs is < 1 or > 120000 || s.LossPercent is < 0 or > 100 ||
+                s.DelayMs is < 0 or > 60 || s.JitterMs is < 0 or > 30 || s.JitterMs > s.DelayMs ||
+                s.RateMbps is < 0 or > 100 || s.BurstPackets is < 0 or > 96 ||
+                s.QueuePackets is < 0 or > 256 || Protocol == "tcp" && s.BurstPackets > 0) ||
             Stages.Sum(s => s.DurationMs) > 600000)
             throw new InvalidDataException("Invalid duration, stage count or loss percentage");
     }

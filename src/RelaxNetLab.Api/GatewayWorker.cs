@@ -49,7 +49,7 @@ internal sealed class GatewayWorker(string root, GatewayStore store, IHubContext
             catch (InvalidDataException) { return Results.BadRequest(); }
             if (profile != null || scenario != "N90" || plan.Id != scenario || plan.Target != "lab-01" ||
                 plan.Stages.Length != 3 || plan.Stages.Sum(s => s.DurationMs) > 40000 ||
-                plan.Stages.Any(s => s.DurationMs < 2000 || s.DurationMs % 1000 != 0 || s.LossPercent is not (0 or 100)))
+                plan.Stages.Any(s => s.DurationMs < 2000 || s.DurationMs % 1000 != 0 || s.Advanced && s.DurationMs < 3000))
                 return Results.BadRequest();
         }
         else if (scenario is not ("N01" or "N10" or "N11" or "tcp-recovery")) return Results.BadRequest();
@@ -162,7 +162,9 @@ internal sealed class GatewayWorker(string root, GatewayStore store, IHubContext
                         var echo = msg.GetProperty("echo_ms");
                         sample = new(seq, "stage", msg.GetProperty("applied_ms").GetInt32(),
                             msg.GetProperty("planned_ms").GetInt32(), echo.GetProperty("tcp").Deserialize<double?>(),
-                            echo.GetProperty("udp").Deserialize<double?>(), msg.GetProperty("loss_percent").GetInt32());
+                            echo.GetProperty("udp").Deserialize<double?>(), msg.GetProperty("loss_percent").GetInt32(),
+                            Counts: msg.TryGetProperty("counts", out var stats)
+                                ? stats.Deserialize<Dictionary<string,long>>() : null);
                     }
                     Publish(run with { Events = [.. run.Events, sample] });
                 }
