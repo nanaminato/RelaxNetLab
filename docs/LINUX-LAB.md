@@ -4,7 +4,7 @@
 
 ## 本阶段边界
 
-Windows 测试脚本通过 SSH 向已核验的 Linux 网关提交短时任务。网关使用系统自带的 Python 3、iproute2、nftables、systemd 和 netem。该适配器可独立于 .NET 运行，暂未接入 Angular 和 ASP.NET Core。离线 CLI 的 run 命令仍然只模拟时间。网关不安装常驻服务。
+Windows 测试脚本通过 SSH 向已核验的 Linux 网关提交短时任务。网关使用系统自带的 Python 3、iproute2、nftables、systemd 和 netem。该适配器可独立于 .NET 运行，也已接入 [Angular、ASP.NET Core 和 CLI](GATEWAY.md)。离线 CLI 的 run 命令仍然只模拟时间。网关不安装常驻服务。
 
 ```text
 Windows 测试进程 ──SSH──> systemd 临时单元（私有网络与挂载）

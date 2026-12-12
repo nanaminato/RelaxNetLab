@@ -2,7 +2,7 @@
 
 RelaxNetLab 是独立的网络仿真与性能回归项目。第一项任务是复现 RelaxDesk 在短时干扰后持续 10～30 秒没有新画面的现象，区分网络不可用时间和应用额外恢复时间。高铁经过是用户观察到的时间关联，干扰成因待测。
 
-**当前可运行离线预演。** [快速启动 CLI 和 Angular 管理页](docs/OFFLINE.md)。内置 N01、N10、N11，支持取消、时间线与报告。另可通过 [Linux 隔离测试](docs/LINUX-LAB.md) 在临时网络中验证真实 TCP/UDP。未接管局域网业务流量。
+**支持[隔离网关实测](docs/GATEWAY.md)和离线预演。** [快速启动 CLI 和 Angular 管理页](docs/OFFLINE.md)。内置 N01、N10、N11，支持取消、时间线与报告。另可通过 [Linux 隔离测试](docs/LINUX-LAB.md) 在临时网络中验证真实 TCP/UDP。未接管局域网业务流量。
 
 ## 管理方式
 

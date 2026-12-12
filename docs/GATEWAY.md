@@ -1,0 +1,47 @@
+# 从 Windows 控制 Linux 隔离实验
+
+先按 [Linux 环境说明](LINUX-LAB.md) 配置 SSH 主机密钥、依赖和本机加密凭据。只在可信工作副本运行。API 会用当前 Windows 用户身份调用仓库脚本。网关只在临时私有网络中发起合成回显。
+
+## 启动
+
+在仓库根目录的 PowerShell 7.2+ 中运行。首次安装前端依赖需要联网。
+
+```powershell
+npm --prefix src/RelaxNetLab.Web ci
+npm --prefix src/RelaxNetLab.Web run build
+dotnet build src/RelaxNetLab.Api
+dotnet build src/RelaxNetLab.Cli
+$env:RELAXNETLAB_TOKEN = [Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
+$env:RELAXNETLAB_READ_TOKEN = [Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
+$api = ./scripts/start-gateway.ps1
+```
+
+仅启动一个实例。访问 http://127.0.0.1:5187 的「Linux 隔离实测」。用对应环境变量中的令牌登录。操作令牌可启动与取消，只读令牌可查询、订阅和导出。刷新页面需重新输入。不要输入 SSH 密码。避免把令牌写进日志、URL 或仓库。仅限本机，未提供跨设备登录或个人账户审计。
+
+## 在同一终端操作
+
+```powershell
+$cli = 'src/RelaxNetLab.Cli/bin/Debug/net11.0/RelaxNetLab.Cli.dll'
+$job = dotnet $cli gateway start N11 | ConvertFrom-Json
+dotnet $cli gateway list
+dotnet $cli gateway get $job.runId
+# 如需提前停止
+dotnet $cli gateway cancel $job.runId
+```
+
+仅支持 N01、N10、N11，同时只运行一个任务。取消受理后继续观察，等报告出现 restored 和 cleanup 并进入终态后再执行 `Stop-Process -Id $api.Id`，然后关闭当前终端以移除临时环境变量。强制结束进程可能无法确认清理。远端临时单元限时 60 秒，发生异常时检查 systemd 单元和命名空间再重试。
+
+## 数据和验证
+
+带 Bearer 令牌访问 /api/v1/gateway/runs。GET 返回最近 50 条，追加 /{id} 或 /{id}.csv 获取单次记录。POST 提交 {"scenarioId":"N11"}，POST /{id}/cancel 请求取消。未认证、只读写入、任务冲突分别返回 401、403、409。SignalR 通过 /api/v1/gateway/events 通知变更，客户端再获取快照。SQLite 文件 reports/gateway.db 保留历史，未设置自动过期。
+
+N11 在第 12～15 秒仅阻断 UDP。lossPercent 是配置值，tcpMs 和 udpMs 是每阶段单次采样，超时显示为空。不能用它估计视频停顿时长。
+
+关闭已有 API 后，在根目录依次执行下列实机测试。最后一项还会重启 API 核对持久记录。
+
+```powershell
+pwsh -NoProfile -File tests/managed-cancel.ps1
+pwsh -NoProfile -File tests/gateway-api.ps1
+pwsh -NoProfile -File tests/gateway-web.ps1
+pwsh -NoProfile -File tests/gateway-cli.ps1
+```
