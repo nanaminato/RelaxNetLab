@@ -4,7 +4,7 @@ using Microsoft.AspNetCore.SignalR;
 
 internal sealed class GatewayHub : Hub { }
 
-internal sealed class GatewayWorker(string root, GatewayStore store, IHubContext<GatewayHub> hub,
+internal sealed partial class GatewayWorker(string root, GatewayStore store, IHubContext<GatewayHub> hub,
     ILogger<GatewayWorker> log) : IHostedService
 {
     private readonly Lock gate = new();
@@ -41,6 +41,7 @@ internal sealed class GatewayWorker(string root, GatewayStore store, IHubContext
 
     public IResult Start(string scenario, string? profile, RelaxNetLab.Core.Scenario? plan = null)
     {
+        if (plan == null && profile is "viewer-auto" or "viewer-udp") return StartViewer(scenario, profile);
         if (profile != null && (profile is not ("probe" or "desk" or "rdp") || (plan == null && scenario is not ("N01" or "N11"))))
             return Results.BadRequest();
         if (plan != null)
@@ -76,6 +77,12 @@ internal sealed class GatewayWorker(string root, GatewayStore store, IHubContext
             if (active?.RunId != id) return Results.NotFound();
             if (active.Status != "cancelling")
             {
+                if (viewerDone != null)
+                {
+                    if (viewerClaim == null) FinishViewer("not-started", "cancelled");
+                    else Publish(active.Append("cancel-requested", "cancelling"));
+                    return Results.Accepted();
+                }
                 Directory.CreateDirectory(Path.GetDirectoryName(Flag(id))!);
                 File.WriteAllText(Flag(id), "");
                 Publish(active.Append("cancel-requested", "cancelling"));

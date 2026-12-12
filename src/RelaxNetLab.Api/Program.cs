@@ -143,6 +143,8 @@ api.MapGet("/features", () => new { gateway, native });
 if (gateway)
 {
     var live = api.MapGroup("/gateway");
+    live.MapPost("/runs/{id:guid}/viewer", (GatewayWorker worker, Guid id, ViewerUpdate update, HttpRequest request) =>
+        worker.ViewerUpdateFor(id, Guid.TryParse(request.Headers["X-Viewer-Claim"], out var claim) ? claim : Guid.Empty, update));
     live.MapGet("/health", (GatewayHealth health, CancellationToken ct) => health.Read(ct));
     live.MapGet("/access", (HttpContext ctx) => new { execute = ctx.Items["gateway-admin"] });
     live.MapPost("/custom/{profile}", (GatewayWorker worker, Scenario plan, string profile) =>
