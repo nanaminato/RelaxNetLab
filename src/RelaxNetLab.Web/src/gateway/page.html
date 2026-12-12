@@ -2,8 +2,8 @@
 @else if(!reportsOnly()){<h1>Linux 网关实测</h1>}
 @if(vm.error()){<p role="alert">{{vm.error()}}</p>}
 @if(!vm.unlocked()){
-<section class="login"><lab-icon name="key"/><h2>连接本机管理服务</h2>
-<p>请输入启动服务时生成的访问令牌。请勿输入 SSH 密码。</p>
+<section class="login"><lab-icon name="key"/><h2>连接管理服务</h2>
+<p>请输入管理服务的访问令牌。请勿输入 SSH 密码。</p>
 <label>访问令牌<input #key type="password" autocomplete="off" (keydown.enter)="!vm.pending() && login(key)"></label>
 <button class="start" [disabled]="vm.pending()" (click)="login(key)">验证令牌</button></section>
 } @else {
@@ -35,7 +35,7 @@
 </select>
 @switch(vm.profile()){
 @case(''){<p>仅使用网关临时网络。内置 N 系列持续约 35 秒。</p>}
-@case('probe'){<p>本机通过 192.168.1.4 验证持续 TCP 和两路 UDP 回显。</p>}
+@case('probe'){<p>{{native()?'Ubuntu 本机自检，仅验证转发链路，不测 Windows 到网关的网络。':'本机通过 192.168.1.4 验证持续 TCP 和两路 UDP 回显。'}}</p>}
 @default{<p>仅用于专用测试会话。入口就绪后从 .2 连接 192.168.1.4，转发至 .3。计划结束或取消时会断开该连接。</p>
 @if(vm.profile()==='desk'){<p>请先固定 Host 的 QUIC 端口范围为 48201–48202。</p>}}
 }

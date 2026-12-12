@@ -13,6 +13,7 @@ export interface Run {
 @Injectable()
 export class SimulationStore {
   available=signal(false);
+  native=signal(false);
 
   catalog = signal<Scenario[]>([]);
   runs = signal<Run[]>([]);
@@ -27,7 +28,7 @@ export class SimulationStore {
   private serial = 0;
 
   constructor() {
-    void this.request<{gateway:boolean}>("features").then(f=>this.available.set(f.gateway)).catch(()=>{});
+    void this.request<{gateway:boolean;native:boolean}>("features").then(f=>{this.native.set(f.native);this.available.set(f.gateway);}).catch(()=>{});
     void this.refresh();
     const timer = setInterval(() => { if (!this.busy() && (this.active() || this.error())) void this.refresh(); }, 350);
     inject(DestroyRef).onDestroy(() => clearInterval(timer));

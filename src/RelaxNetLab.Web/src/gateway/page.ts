@@ -1,4 +1,5 @@
 import { Component, inject, input } from '@angular/core';
+import { SimulationStore } from '../simulation/store';
 import { Device } from './device';
 import { progress } from './metrics';
 import { GatewayReport } from './report';
@@ -16,6 +17,7 @@ export class GatewayPage {
   readonly deviceOnly = input(false);
   readonly reportsOnly = input(false);
   readonly progress = progress;
+  readonly native = inject(SimulationStore).native;
   readonly vm = inject(GatewayStore);
   readonly catalog = input.required<{id:string;name:string}[]>();
   login(field: HTMLInputElement) {

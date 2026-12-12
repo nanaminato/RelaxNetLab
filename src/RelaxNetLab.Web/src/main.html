@@ -17,7 +17,7 @@
       <lab-icon [name]="item.icon"/>{{item.label}}
     </button>
   }
-  <div class="host"><lab-icon name="pc"/><div>{{host==='127.0.0.1:5187'?'本机管理服务':'局域网预演'}}<small>{{host}}</small></div></div>
+  <div class="host"><lab-icon name="pc"/><div>{{host==='127.0.0.1:5187'?'本机管理服务':sim.native()?'Ubuntu 管理服务':'局域网预演'}}<small>{{host}}</small></div></div>
 </nav>
 <main>
 @if(nav.page()==='reports' || nav.page()==='archive'){

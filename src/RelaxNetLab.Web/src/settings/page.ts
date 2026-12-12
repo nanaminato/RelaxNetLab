@@ -12,7 +12,7 @@ import {Preferences} from '../shared/preferences';
         <button role="switch" aria-label="深色模式" [attr.aria-checked]="prefs.dark()" (click)="prefs.toggleTheme()">{{prefs.dark()?'开':'关'}}</button>
       </div>
       <div class="row">
-        <div><h2>自动检查网关</h2><small>仅在已登录的设备页可见时，每 30 秒发起一次只读 SSH 检查。</small></div>
+        <div><h2>自动检查网关</h2><small>仅在已登录的设备页可见时，每 30 秒发起一次只读检查。</small></div>
         <button role="switch" aria-label="自动检查网关" [attr.aria-checked]="!!prefs.interval()" (click)="prefs.setPolling(!prefs.interval())">{{prefs.interval()?'开':'关'}}</button>
       </div>
     </section>`,
