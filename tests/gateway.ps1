@@ -1,5 +1,5 @@
 param(
-    [ValidateSet('baseline','congestion','crash','expiry','disconnect','calibrate','N01','N10','N11')][string]$Scenario='baseline',
+    [ValidateSet('baseline','tcp-recovery','congestion','crash','expiry','disconnect','calibrate','N01','N10','N11')][string]$Scenario='baseline',
     [ValidateRange(0,1)][int]$HostIndex=0
 )
 $ErrorActionPreference='Stop'

@@ -84,11 +84,20 @@ while True:
     for key, _ in loop.select():
         s = key.fileobj
         if s.type == socket.SOCK_STREAM:
-            conn, addr = s.accept()
-            with conn:
+            if s.getsockopt(socket.SOL_SOCKET, socket.SO_ACCEPTCONN):
+                conn, addr = s.accept()
                 conn.settimeout(2)
-                try: conn.sendall(conn.recv(256))
-                except OSError: pass
+                loop.register(conn, selectors.EVENT_READ)
+            else:
+                try:
+                    data = s.recv(256)
+                    if data:
+                        s.sendall(data)
+                        continue
+                except OSError:
+                    pass
+                loop.unregister(s)
+                s.close()
         else:
             body, addr = s.recvfrom(256)
             s.sendto(body, addr)
@@ -181,6 +190,86 @@ BURST = BURST_SEND + """
     if len(marks) < 100: raise RuntimeError("Insufficient echoes")
     print((len(marks)-1)*1028*8/(marks[-1]-marks[0])/1e6)
 """
+
+
+PERSISTENT = """
+import json, socket, sys, time
+
+
+def retransmissions():
+    with open('/proc/net/snmp') as stream:
+        keys, values = [line.split() for line in stream if line.startswith('Tcp:')]
+    return int(values[keys.index('RetransSegs')])
+
+
+with socket.create_connection(('192.0.2.1', 48100), timeout=20) as stream:
+    for byte in (b'a', b'b', b'c'):
+        if byte == b'b':
+            print('ready', flush=True)
+            if not sys.stdin.readline():
+                sys.exit(1)
+            before = retransmissions()
+            sent = time.monotonic_ns()
+        stream.sendall(byte)
+        if byte == b'b':
+            with socket.socket(type=socket.SOCK_DGRAM) as udp:
+                udp.settimeout(.4)
+                udp.connect(('192.0.2.1', 48100))
+                udp.send(b'u')
+                if udp.recv(1) != b'u':
+                    raise RuntimeError('UDP control failed')
+                udp_received = time.monotonic_ns()
+        if stream.recv(1) != byte:
+            raise RuntimeError('Connection lost or stale payload')
+        if byte == b'b':
+            received = time.monotonic_ns()
+            retries = retransmissions()-before
+    print(json.dumps(dict(sent=sent, received=received, udp_received=udp_received, retransmissions=retries)))
+"""
+
+
+def tcp_recovery(managed):
+    # No other client TCP traffic during measurement: RetransSegs is namespace-wide.
+    try:
+        prepare("tcp")
+        for duration in (1000, 3000, 5000):
+            with subprocess.Popen(peer("client", "python3", "-I", "-c", PERSISTENT),
+                                  stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True) as proc:
+                try:
+                    if proc.stdout.readline().strip() != "ready":
+                        raise RuntimeError("Failed to establish persistent TCP stream")
+                    set_loss("tcp", 100)
+                    blocked = time.monotonic_ns()
+                    proc.stdin.write("go\n")
+                    proc.stdin.flush()
+                    if select.select([0] if managed else [], [], [], duration / 1000)[0]:
+                        print(json.dumps({"cancelled": True}), flush=True)
+                        return
+                    set_loss("tcp", 0)
+                    restored = time.monotonic_ns()
+                    ready = select.select([proc.stdout, 0] if managed else [proc.stdout], [], [], 15)[0]
+                    if 0 in ready:
+                        print(json.dumps({"cancelled": True}), flush=True)
+                        return
+                    out, _ = proc.communicate(timeout=1)
+                    if proc.returncode:
+                        raise RuntimeError("TCP stream did not recover")
+                    sample = json.loads(out)
+                    if not (blocked <= sample["sent"] <= sample["udp_received"] < restored <= sample["received"]
+                            and sample["retransmissions"] > 0):
+                        raise RuntimeError("Missing evidence of TCP interruption")
+                    print(json.dumps(dict(planned_ms=duration,
+                        udp_ms=round((sample["udp_received"]-sample["sent"])/1e6, 2),
+                        blocked_ms=round((restored-blocked)/1e6, 2),
+                        extra_wait_ms=round((sample["received"]-restored)/1e6, 2),
+                        echo_ms=round((sample["received"]-sample["sent"])/1e6, 2),
+                        retransmissions=sample["retransmissions"])), flush=True)
+                finally:
+                    if proc.poll() is None:
+                        proc.kill()
+    finally:
+        clear()
+        baseline()
 
 
 def congestion():
@@ -331,6 +420,8 @@ if __name__ == "__main__":
                 os._exit(71)
             time.sleep(30)
             raise RuntimeError("Watchdog did not stop the fixture")
+        elif sys.argv[1:2] == ["tcp-recovery"]:
+            tcp_recovery(sys.argv[2:] == ["managed"])
         elif sys.argv[1:] == ["congestion"]:
             congestion()
         elif sys.argv[1:] == ["calibrate"]:

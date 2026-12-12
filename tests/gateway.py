@@ -29,7 +29,7 @@ unit.insert(1, "--unit=" + name)
 if case == "expiry":
     unit.remove("--quiet")
     unit[unit.index("RuntimeMaxSec=60")] = "RuntimeMaxSec=8"
-if case in ("congestion", "calibrate", "disconnect", "crash", "expiry"):
+if case in ("tcp-recovery", "congestion", "calibrate", "disconnect", "crash", "expiry"):
     unit.append(sys.argv[3])
 elif sys.argv[3] != "baseline":
     scenario = sys.argv[3]
@@ -39,7 +39,7 @@ elif sys.argv[3] != "baseline":
     unit.append(json.dumps(plan))
 run_id = os.getenv("RELAXNETLAB_RUN_ID")
 if run_id:
-    if case not in ("N01", "N10", "N11") or str(uuid.UUID(run_id)) != run_id:
+    if case not in ("N01", "N10", "N11", "tcp-recovery") or str(uuid.UUID(run_id)) != run_id:
         raise ValueError("Invalid managed run")
     cancel = root / "reports" / "control" / (run_id + ".cancel")
     unit.append("managed")
