@@ -125,6 +125,8 @@ if (gateway)
     var live = api.MapGroup("/gateway");
     live.MapGet("/health", (GatewayHealth health, CancellationToken ct) => health.Read(ct));
     live.MapGet("/access", (HttpContext ctx) => new { execute = ctx.Items["gateway-admin"] });
+    live.MapPost("/custom/{profile}", (GatewayWorker worker, Scenario plan, string profile) =>
+        worker.Start("N90", profile, plan));
     live.MapPost("/custom", (GatewayWorker worker, Scenario plan) => worker.Start("N90", null, plan));
     live.MapGet("/runs", (GatewayStore store) => store.Latest());
     live.MapPost("/runs", (GatewayWorker worker, StartRequest request) => worker.Start(request.ScenarioId, request.Profile));

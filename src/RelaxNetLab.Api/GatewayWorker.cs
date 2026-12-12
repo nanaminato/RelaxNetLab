@@ -41,15 +41,21 @@ internal sealed class GatewayWorker(string root, GatewayStore store, IHubContext
 
     public IResult Start(string scenario, string? profile, RelaxNetLab.Core.Scenario? plan = null)
     {
-        if (profile != null && (profile is not ("probe" or "desk" or "rdp") || scenario is not ("N01" or "N11")))
+        if (profile != null && (profile is not ("probe" or "desk" or "rdp") || (plan == null && scenario is not ("N01" or "N11"))))
             return Results.BadRequest();
         if (plan != null)
         {
             try { plan.Validate(); }
             catch (InvalidDataException) { return Results.BadRequest(); }
-            if (profile != null || scenario != "N90" || plan.Id != scenario || plan.Target != "lab-01" ||
+            if (profile != null && plan.Stages.Any(s => s.BurstPackets != 0))
+                return Results.BadRequest();
+            if (scenario != "N90" || plan.Id != scenario || plan.Target != "lab-01" ||
                 plan.Stages.Length != 3 || plan.Stages.Sum(s => s.DurationMs) > 40000 ||
                 plan.Stages.Any(s => s.DurationMs < 2000 || s.DurationMs % 1000 != 0 || s.Advanced && s.DurationMs < 3000))
+                return Results.BadRequest();
+            if (profile == "probe" && (plan.Stages[0].LossPercent != 0 || plan.Stages[2].LossPercent != 0 ||
+                plan.Stages[1].LossPercent is not (0 or 100) || plan.Stages[1].DurationMs > 3000 ||
+                plan.Stages[2].DurationMs < 3000))
                 return Results.BadRequest();
         }
         else if (scenario is not ("N01" or "N10" or "N11" or "tcp-recovery")) return Results.BadRequest();
@@ -133,7 +139,7 @@ internal sealed class GatewayWorker(string root, GatewayStore store, IHubContext
                         cleaned = kind == "cleanup";
                         if (!cleaned) stages++;
                         sample = new(seq, cleaned ? "totals" : "stage", msg.GetProperty("ms").GetInt32(),
-                            LossPercent: msg.GetProperty("udpBlocked").GetBoolean() ? 100 : 0,
+                            LossPercent: msg.GetProperty("lossPercent").GetInt32(),
                             Counts: msg.GetProperty("counts").Deserialize<Dictionary<string, long>>(),
                             ObservedUtc: DateTimeOffset.UtcNow);
                     }
