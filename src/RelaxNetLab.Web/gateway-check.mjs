@@ -99,6 +99,20 @@ try {
   assert.equal(await page.getByLabel('测试路径').count(),0);
   assert.equal(await page.locator('.start,.stop').count(),0);
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  await click('网关设备');
+  await click('检查连接');
+  await page.getByText('SSH 验证成功').waitFor();
+  assert.equal(await page.locator('.tool').count(),4);
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  await page.setViewportSize({width:1366,height:900});
+  await page.screenshot({path:'reports/layout/device.png'});
+  const health='http://127.0.0.1:5187/api/v1/gateway/health';
+  assert.equal((await page.request.get(health)).status(),401);
+  const headers={Authorization:'Bearer '+process.env.RELAXNETLAB_READ_TOKEN};
+  const first=await (await page.request.get(health,{headers})).json();
+  const second=await (await page.request.get(health,{headers})).json();
+  assert.equal(first.checkedAt,second.checkedAt);
+  assert.equal(first.device.host,'192.168.1.4');
   await page.goto(pathToFileURL('tools/marker.html').href);
   await page.waitForFunction(()=>{
     const cells=Array.from(document.querySelectorAll('i'));

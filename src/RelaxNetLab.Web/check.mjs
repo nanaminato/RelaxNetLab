@@ -32,6 +32,33 @@ try {
   await page.locator('.entry button').click();
   await page.locator('.hit').waitFor();
   assert.equal(await page.locator('.event').count(),5);
+  await click('系统设置');
+  const poll=page.getByRole('switch',{name:'自动检查网关'});
+  await poll.click();
+  await page.reload();
+  assert.equal(await poll.getAttribute('aria-checked'),'true');
+  await click('场景编辑器');
+  const loss=page.getByLabel('阶段 2 丢包率');
+  await loss.fill('101');
+  await page.getByRole('alert').waitFor();
+  assert.ok(await page.getByText('运行自定义预演').isDisabled());
+  await loss.fill('37');
+  await page.getByLabel('协议').selectOption('tcp');
+  await page.getByLabel('阶段 2 时长').fill('7');
+  await page.getByText('共 39 秒').waitFor();
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  await page.setViewportSize({width:1366,height:900});
+  await page.screenshot({path:'reports/layout/editor.png'});
+  await click('运行自定义预演');
+  await page.getByText('当前报告 · N90 自定义预演').waitFor();
+  await page.getByText('设置模拟丢包率 37%').waitFor();
+  await page.locator('.entry').filter({hasText:'N90'}).getByText('已完成').waitFor();
+  await page.reload();
+  await page.getByText('设置模拟丢包率 37%').waitFor();
+  const invalid = await page.request.post('http://127.0.0.1:5187/api/v1/preview',{data:{
+    protocol:'udp',stages:[0,101,0].map(lossPercent=>({durationMs:1000,lossPercent}))
+  }});
+  assert.equal(invalid.status(),400);
   assert.deepEqual(errors,[]);
   console.log('PASS Edge: cancel, reload, completion, history, mobile width and baseline');
 } finally { await browser.close(); }

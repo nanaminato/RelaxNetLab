@@ -33,6 +33,10 @@ try {
   for (const width of [1366,1024,768,375,320]) {
     await page.setViewportSize({width,height:850});
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    const ticks = await page.locator('.chart .segment span,.chart .end').evaluateAll(nodes=>
+      nodes.map(e=>({left:e.getBoundingClientRect().left,right:e.getBoundingClientRect().right})));
+    assert.equal(ticks.length,4);
+    assert.ok(ticks.slice(1).every((t,i)=>t.left>=ticks[i].right));
     const chart = await page.locator('.chart').boundingBox();
     const hit = await page.locator('.hit').boundingBox();
     assert.ok(Math.abs(hit.width/chart.width-3/35)<.002);
