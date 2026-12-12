@@ -1,0 +1,40 @@
+*{box-sizing:border-box}
+body{margin:0;background:#f4f6fb;color:#182541;font:15px/1.6 system-ui,"Microsoft YaHei",sans-serif}
+.wrap{width:min(1060px,92%);margin:auto}
+header{background:white;border-bottom:1px solid #dde3ef}
+header div,.row,.event,.entry,button.option{display:flex;align-items:center;gap:14px}
+header div{height:70px;font-size:20px;font-weight:700;letter-spacing:-.6px}
+.badge,small{font:500 13px system-ui;color:#536281}
+.badge{margin-left:auto;border-radius:20px;padding:6px 13px;background:#e9edff;color:#3848bd}
+h1{margin:36px 0 0;font-size:29px}
+h2{font-size:17px;margin:0}
+p{color:#65728b;margin:6px 0 23px}
+.grid{display:grid;grid-template-columns:330px 1fr;gap:20px}
+section{background:white;border:1px solid #dfe5f1;border-radius:16px;padding:24px;box-shadow:0 4px 10px #12356004}
+.row{justify-content:space-between}
+button,a{font:inherit;cursor:pointer;color:#404fc2}
+button{border:0;background:transparent;padding:0}
+button:hover:not(:disabled),a:hover{filter:brightness(.82)}
+button:disabled{cursor:default}
+button.option,.start,.stop{width:100%;padding:14px;border-radius:10px;margin-top:13px}
+button.option{color:#2f3954;border:1px solid #dde2ed}
+.option i{margin-left:auto;border:1px solid #c9d0e2;border-radius:50%;width:15px;height:15px}
+button[aria-pressed=true]{color:#3341be;border-color:#515edc;background:#f1f3ff}
+button[aria-pressed=true] i{border:5px solid #515edc}
+.start,.stop{color:white;font-weight:600;background:#4856db;margin-top:25px}
+.stop{background:#ac3b36}
+.plot{display:flex;gap:4px;margin:22px 0 26px}
+.phase{min-width:48px;border-radius:7px;text-align:center;padding:15px 0;background:#e7f6f1;color:#13735e}
+.hit{background:#ffebdd;color:#aa4512}
+.live{outline:2px solid #4856db;outline-offset:1px}
+.phase b,.phase span{display:block}
+.phase span{font-size:13px}
+.event,.entry{border-top:1px solid #edf0f6;margin-top:10px;padding-top:9px;font-size:14px}
+.event code{width:60px;color:#65728b}
+.history{margin:20px 0 40px}
+.history p{margin:14px 0 0}
+.entry{justify-content:space-between}
+.entry button{text-align:left;width:32%}
+.entry code{color:#64708a}
+[role=alert]{color:#ac3b36}
+@media(max-width:760px){.grid{grid-template-columns:1fr}section{padding:17px}.entry code{display:none}.entry button{width:40%}h1{margin-top:22px;font-size:24px}.entry{gap:5px;font-size:13px}}
