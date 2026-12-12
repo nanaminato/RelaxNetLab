@@ -41,3 +41,20 @@ gateway/metrics.ts 负责生成阶段指标和判断记录是否可比，gateway
 隔离回显按阶段展示 TCP 和 UDP 耗时，超时保留文字。持续 TCP 连接实验对比放行后的等待时间。局域网实验对比上下行累计丢弃包数，流量大小会影响该计数。记录不包含应用版本匹配信息，画面连续性仍按 RECOVERY.md 单独验证。
 
 tests/gateway-web.ps1 先运行真实网关回归，再通过浏览器内固定样本验证筛选条件、零值、超时、切换清空和窄屏布局。示例截图写入 reports/layout/gateway-example.png。
+
+## 工作区导航
+
+shared/navigation.ts 使用地址片段保留刷新位置和浏览器前进、后退记录。页面编号不携带令牌、搜索词或任务数据。
+
+| 地址片段 | 内容 |
+| --- | --- |
+| #home | 默认首页。显示预演场景、当前服务的完成数量、网关功能开关和最近三次预演 |
+| #simulation | 预演配置、时间线和临时记录 |
+| #gateway | 登录后操作网关 |
+| #topology | 在 RelaxDesk、MSTSC、局域网回显之间切换配置示意 |
+| #reports | 筛选预演记录、返回详情或导出 CSV |
+| #archive | 通过网关令牌访问受保护的实测记录、对比和导出，无任务操作按钮 |
+
+overview/topology.ts 保存与 scripts/lan.py 和 Linux 转发脚本对应的静态路径说明。修改端口或地址时同步核对。首页的网关开关来自本机 features 接口，无法证明远端当前可达。离开网关前往预演报告会销毁网关组件并清空令牌。report-center 目录存放预演报告源码，根目录 reports 仅存放本机生成的数据。
+
+tests/web.ps1 还会验证拓扑切换、浏览器后退及按场景返回预演详情，首页截图保存在 reports/layout/home.png。
