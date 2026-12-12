@@ -2,7 +2,8 @@ using Microsoft.Data.Sqlite;
 using System.Text.Json;
 
 internal record GatewayEvent(int Sequence, string Kind, int? AtMs = null, int? PlannedMs = null,
-    double? TcpMs = null, double? UdpMs = null, int? LossPercent = null);
+    double? TcpMs = null, double? UdpMs = null, int? LossPercent = null,
+    Dictionary<string, long>? Counts = null, DateTimeOffset? ObservedUtc = null);
 
 internal record GatewayRun(Guid RunId, string ScenarioId, DateTimeOffset Started, string Status,
     GatewayEvent[] Events, string Mode = "linux-isolated")
@@ -13,9 +14,9 @@ internal record GatewayRun(Guid RunId, string ScenarioId, DateTimeOffset Started
     };
 
     public string Csv() =>
-        "run_id,scenario,sequence,kind,applied_ms,planned_ms,tcp_ms,udp_ms,loss_percent\n" +
+        "run_id,scenario,sequence,kind,applied_ms,planned_ms,tcp_ms,udp_ms,loss_percent,mode,observed_utc,counters\n" +
         string.Concat(Events.Select(e => FormattableString.Invariant(
-            $"{RunId},{ScenarioId},{e.Sequence},{e.Kind},{e.AtMs},{e.PlannedMs},{e.TcpMs},{e.UdpMs},{e.LossPercent}\n")));
+            $"{RunId},{ScenarioId},{e.Sequence},{e.Kind},{e.AtMs},{e.PlannedMs},{e.TcpMs},{e.UdpMs},{e.LossPercent},{Mode},{e.ObservedUtc:O},{string.Join("|", e.Counts?.Select(k => $"{k.Key}={k.Value}") ?? [])}\n")));
 }
 
 // Single writer: commit a complete immutable snapshot before publishing a notification.

@@ -1,6 +1,8 @@
 """Send a bounded relay over authenticated SSH. Keep credentials off argv."""
 import base64
 import json
+import os
+import threading
 from pathlib import Path
 import shlex
 import socket
@@ -77,6 +79,18 @@ def run(user, profile, scenario):
                        allow_agent=False, look_for_keys=False, timeout=6)
         report = stack.enter_context(path.open("x", encoding="utf8"))
         control, out, err = client.exec_command(command, timeout=48)
+        done = threading.Event()
+        run_id = os.getenv("RELAXNETLAB_RUN_ID")
+        if run_id:
+            flag = ROOT / "reports/control" / (str(uuid.UUID(run_id)) + ".cancel")
+
+            def watch():
+                while not done.wait(.1):
+                    if flag.exists():
+                        control.channel.shutdown_write()
+                        return
+
+            threading.Thread(target=watch, daemon=True).start()
         streams = []
         stages = []
         last = {}
@@ -96,10 +110,14 @@ def run(user, profile, scenario):
                     elif profile == "probe":
                         check_stage(stack, streams, stages[-1])
         finally:
+            done.set()
             control.channel.shutdown_write()
         errors = err.read().decode()
         if out.channel.recv_exit_status() or errors:
             raise RuntimeError(errors or "Relay failed")
+        if run_id and flag.exists() and last.get("kind") == "cleanup":
+            print(json.dumps({"cancelled": True}), flush=True)
+            return
         if scenario == "CHECK":
             if last.get("kind") != "cleanup" or last["counts"].get("tcpConnected") != 1:
                 raise RuntimeError("Upstream TCP connection unconfirmed")

@@ -113,7 +113,7 @@ if (gateway)
     var live = api.MapGroup("/gateway");
     live.MapGet("/access", (HttpContext ctx) => new { execute = ctx.Items["gateway-admin"] });
     live.MapGet("/runs", (GatewayStore store) => store.Latest());
-    live.MapPost("/runs", (GatewayWorker worker, StartRequest request) => worker.Start(request.ScenarioId));
+    live.MapPost("/runs", (GatewayWorker worker, StartRequest request) => worker.Start(request.ScenarioId, request.Profile));
     live.MapGet("/runs/{id:guid}", IResult (GatewayStore store, Guid id) =>
         store.Latest(id).FirstOrDefault() is { } run ? Results.Ok(run) : Results.NotFound());
     live.MapGet("/runs/{id:guid}.csv", IResult (GatewayStore store, Guid id) =>
@@ -124,5 +124,5 @@ if (gateway)
 }
 app.Run();
 
-record StartRequest(string ScenarioId);
+record StartRequest(string ScenarioId, string? Profile = null);
 record Session(Run Run, CancellationTokenSource Stop, Task<Report> Completion);

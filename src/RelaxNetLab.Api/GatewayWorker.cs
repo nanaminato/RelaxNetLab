@@ -39,15 +39,17 @@ internal sealed class GatewayWorker(string root, GatewayStore store, IHubContext
         catch (Exception ex) { log.LogWarning(ex, "Snapshot notification failed"); }
     }
 
-    public IResult Start(string scenario)
+    public IResult Start(string scenario, string? profile)
     {
+        if (profile != null && (profile is not ("probe" or "desk" or "rdp") || scenario == "N10"))
+            return Results.BadRequest();
         if (scenario is not ("N01" or "N10" or "N11")) return Results.BadRequest();
         lock (gate)
         {
             if (active != null || stopping) return Results.Conflict();
-            var run = new GatewayRun(Guid.NewGuid(), scenario, DateTimeOffset.UtcNow, "running", []);
+            var run = new GatewayRun(Guid.NewGuid(), scenario, DateTimeOffset.UtcNow, "running", [], profile == null ? "linux-isolated" : $"lan-{profile}");
             Publish(run);
-            task = Task.Run(() => Execute(run.RunId, scenario));
+            task = Task.Run(() => Execute(run.RunId, scenario, profile));
             return Results.Accepted($"/api/v1/gateway/runs/{run.RunId}", run);
         }
     }
@@ -67,14 +69,24 @@ internal sealed class GatewayWorker(string root, GatewayStore store, IHubContext
         }
     }
 
-    private async Task Execute(Guid id, string scenario)
+    private async Task Execute(Guid id, string scenario, string? profile)
     {
         var start = new ProcessStartInfo("pwsh")
         {
             WorkingDirectory = root, RedirectStandardOutput = true, RedirectStandardError = true,
             UseShellExecute = false, CreateNoWindow = true,
-            ArgumentList = { "-NoProfile", "-NonInteractive", "-File", Path.Combine(root, "tests", "gateway.ps1"), scenario }
+            ArgumentList = { "-NoProfile", "-NonInteractive", "-File" }
         };
+        if (profile == null)
+            start.ArgumentList.Add(Path.Combine(root, "tests", "gateway.ps1"));
+        else
+        {
+            start.ArgumentList.Add(Path.Combine(root, "scripts", "lan.ps1"));
+            start.ArgumentList.Add("-ProfileName");
+            start.ArgumentList.Add(profile);
+            start.ArgumentList.Add("-Scenario");
+        }
+        start.ArgumentList.Add(scenario);
         start.Environment.Remove("RELAXNETLAB_TOKEN");
         start.Environment.Remove("RELAXNETLAB_READ_TOKEN");
         start.Environment["RELAXNETLAB_RUN_ID"] = id.ToString();
@@ -99,7 +111,21 @@ internal sealed class GatewayWorker(string root, GatewayStore store, IHubContext
                     var run = active!;
                     int seq = run.Events.Length + 1;
                     GatewayEvent sample;
-                    if (msg.TryGetProperty("baseline_ms", out var baseline))
+                    if (profile != null)
+                    {
+                        var kind = msg.GetProperty("kind").GetString();
+                        if (msg.GetProperty("profile").GetString() != profile ||
+                            msg.GetProperty("scenario").GetString() != scenario ||
+                            kind is not ("stage" or "cleanup") || cleaned)
+                            throw new InvalidDataException("Unexpected relay event");
+                        cleaned = kind == "cleanup";
+                        if (!cleaned) stages++;
+                        sample = new(seq, cleaned ? "totals" : "stage", msg.GetProperty("ms").GetInt32(),
+                            LossPercent: msg.GetProperty("udpBlocked").GetBoolean() ? 100 : 0,
+                            Counts: msg.GetProperty("counts").Deserialize<Dictionary<string, long>>(),
+                            ObservedUtc: DateTimeOffset.UtcNow);
+                    }
+                    else if (msg.TryGetProperty("baseline_ms", out var baseline))
                     {
                         sample = new(seq, ++baselines == 1 ? "baseline" : "restored",
                             TcpMs: baseline.GetProperty("tcp").GetDouble(), UdpMs: baseline.GetProperty("udp").GetDouble());
@@ -119,7 +145,7 @@ internal sealed class GatewayWorker(string root, GatewayStore store, IHubContext
             }
             await child.WaitForExitAsync(deadline.Token);
             await errors;
-            if (child.ExitCode == 0 && cleaned && baselines == 2 && (cancelled || stages == 3))
+            if (child.ExitCode == 0 && cleaned && (profile != null || baselines == 2) && (cancelled || stages == 3))
                 outcome = cancelled ? "cancelled" : "completed";
         }
         catch (Exception error)
