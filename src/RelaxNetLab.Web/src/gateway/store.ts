@@ -97,6 +97,10 @@ export class GatewayStore {
     finally{this.pending.set(false);}
   }
 
+  async health(){
+    return (await this.api('health')).json();
+  }
+
   async refresh(){
     const n=++this.requestId;
     try {

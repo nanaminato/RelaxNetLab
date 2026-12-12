@@ -1,6 +1,7 @@
 import { Component, input } from '@angular/core';
 
 const paths = {
+  settings:'M3 6h5m4 0h9M3 12h10m4 0h4M3 18h3m4 0h11 M12 6a2 2 0 1 1-4 0 2 2 0 1 1 4 0 M17 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0 M10 18a2 2 0 1 1-4 0 2 2 0 1 1 4 0',
   home:'M3 10l9-8 9 8v11h-7v-7h-4v7H3Z',
   route:'M3 4h6v6H3z M15 14h6v6h-6z M9 7h9v4 M15 17H6v-4',
   server:'M3 3h18v7H3z M3 14h18v7H3z M6 6.5h2 M6 17.5h2',

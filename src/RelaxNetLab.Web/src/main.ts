@@ -1,4 +1,7 @@
-import { Component, inject, signal } from '@angular/core';
+import {Preferences} from './shared/preferences';
+import {Editor} from './simulation/editor';
+import {Settings} from './settings/page';
+import { Component, inject } from '@angular/core';
 import { bootstrapApplication } from '@angular/platform-browser';
 import { Home } from './overview/home';
 import { Topology } from './overview/topology';
@@ -10,17 +13,12 @@ import { SimulationStore } from './simulation/store';
 import { Icon } from './shared/icon';
 
 @Component({
-  selector:'lab-root', imports:[Home, Topology, Reports, GatewayPage, SimulationPage, Icon],
-  providers:[SimulationStore,Navigation], templateUrl:'./main.html'
+  selector:'lab-root', imports:[Editor, Settings, Home, Topology, Reports, GatewayPage, SimulationPage, Icon],
+  providers:[Preferences,SimulationStore,Navigation], templateUrl:'./main.html'
 })
 class Lab {
   readonly sim = inject(SimulationStore);
   readonly nav = inject(Navigation);
-  readonly dark = signal(localStorage.getItem('theme') === 'dark');
-
-  toggleTheme() {
-    this.dark.update(value => !value);
-    localStorage.setItem('theme', this.dark() ? 'dark' : 'light');
-  }
+  readonly prefs = inject(Preferences);
 }
 bootstrapApplication(Lab).catch(console.error);

@@ -1,4 +1,5 @@
 import { Component, inject, input } from '@angular/core';
+import { Device } from './device';
 import { progress } from './metrics';
 import { GatewayReport } from './report';
 import { GatewayHistory } from './history';
@@ -8,9 +9,10 @@ import { Icon } from '../shared/icon';
 
 @Component({
   selector:'lab-gateway', templateUrl:'./page.html', styleUrl:'./page.css',
-  imports:[Scenarios, Icon, GatewayReport, GatewayHistory], providers:[GatewayStore]
+  imports:[Device, Scenarios, Icon, GatewayReport, GatewayHistory], providers:[GatewayStore]
 })
 export class GatewayPage {
+  readonly deviceOnly = input(false);
   readonly reportsOnly = input(false);
   readonly progress = progress;
   readonly vm = inject(GatewayStore);

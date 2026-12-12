@@ -117,3 +117,4 @@ lab-scenarios{display:block;margin-top:15px}
   nav button[aria-current]:before{height:3px;width:24px;left:calc(50% - 12px);bottom:0}
   .tabs button{padding:6px 8px;font-size:13px}
 }
+nav{overflow-y:auto}@media(max-width:720px){nav{grid-template-columns:repeat(4,minmax(0,1fr))}nav button{font-size:11px;overflow-wrap:anywhere}}

@@ -1,4 +1,4 @@
-<div class="app" [class.dark]="dark()">
+<div class="app" [class.dark]="prefs.dark()">
 <header>
   <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true">
     <defs><linearGradient id="brand" x2="1" y2="1"><stop stop-color="#23c3f4"/><stop offset=".55" stop-color="#0078d4"/><stop offset="1" stop-color="#3438a8"/></linearGradient></defs>
@@ -7,7 +7,7 @@
   </svg>
   <strong>RelaxNetLab</strong><span class="product">网络测试中心</span>
   <span class="connection" [class.warning]="sim.error()"><i></i>{{sim.error()?'服务异常':sim.catalog().length?'本机服务已连接':'正在连接'}}</span>
-  <button class="icon" [attr.aria-label]="dark()?'切换浅色模式':'切换深色模式'" (click)="toggleTheme()"><lab-icon [name]="dark()?'sun':'moon'"/></button>
+  <button class="icon" [attr.aria-label]="prefs.dark()?'切换浅色模式':'切换深色模式'" (click)="prefs.toggleTheme()"><lab-icon [name]="prefs.dark()?'sun':'moon'"/></button>
 </header>
 <div class="layout">
 <nav aria-label="工作区">
@@ -28,12 +28,15 @@
   </div>
 }
 @if(nav.page()==='home'){<lab-home/>}
+@else if(nav.page()==='settings'){<lab-settings/>}
+@else if(nav.page()==='editor'){<lab-editor/>}
 @else if(nav.page()==='topology'){<lab-topology/>}
 @else if(nav.page()==='reports'){<lab-reports/>}
 @else if(nav.page()==='simulation'){<lab-simulation/>}
-@else if(sim.available()){<lab-gateway [catalog]="sim.catalog()" [reportsOnly]="nav.page()==='archive'"/>}
+@else if(sim.available()){<lab-gateway [catalog]="sim.catalog()" [deviceOnly]="nav.page()==='device'" [reportsOnly]="nav.page()==='archive'"/>}
 @else {
   @if(nav.page()==='gateway'){<h1>Linux 网关实测</h1>}
+  @if(nav.page()==='device'){<h1>网关设备</h1>}
   <section class="login"><lab-icon name="network"/><h2>网关控制尚未启用</h2>
   <p>请先配置网关凭据和访问令牌，再通过项目中的 <code>scripts/start-gateway.ps1</code> 启动本机服务。</p>
   <button class="start" (click)="nav.go('simulation')">返回场景预演</button></section>

@@ -17,7 +17,7 @@ export class SimulationStore {
   runs = signal<Run[]>([]);
   selected = signal('N10');
   selectedRun = signal('');
-  plan = computed(() => this.catalog().find(x => x.id === this.selected()));
+  plan = computed(() => this.current()?.scenario ?? this.catalog().find(x => x.id === this.selected()));
   current = computed(() => this.runs().find(x => x.runId === this.selectedRun()));
   active = computed(() => this.runs().find(x => x.status === 'running'));
   error = signal('');
@@ -53,15 +53,17 @@ export class SimulationStore {
   choose(id:string) { this.selected.set(id); this.selectedRun.set(''); }
   show(run:Run) { this.selected.set(run.scenario.id); this.selectedRun.set(run.runId); }
 
-  async action(cancel?:Run) {
+  async action(cancel?:Run, preview?:Scenario) {
     this.busy.set(true);
     ++this.serial;
     try {
       const run = cancel
         ? await this.request<Run>('runs/'+cancel.runId+'/cancel', {method:'POST',headers:{'X-Lab-Action':'cancel'}})
+        : preview ? await this.request<Run>('preview',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(preview)})
         : await this.request<Run>('runs',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({scenarioId:this.selected()})});
       this.show(run);
       await this.refresh();
+      return run;
     } catch (e) { this.error.set(e instanceof Error ? e.message : '预演请求失败'); }
     finally { this.busy.set(false); }
   }

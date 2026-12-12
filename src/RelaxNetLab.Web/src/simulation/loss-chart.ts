@@ -14,7 +14,10 @@ import { Component, computed, input } from '@angular/core';
     @for(p of segments();track $index){
       <div class="segment" [class.hit]="p.lossPercent>0" [class.live]="active()===$index"
         [style.left.%]="p.x" [style.width.%]="p.width">
-        <span>{{p.start/1000}}s</span>
+        @if($index===0 || (p.x>16 && p.x<84 && p.x-segments()[$index-1].x>5)){
+          <span [class.early]="p.width<14 && $index>0 && p.x>24"
+                [class.late]="$index>0 && segments()[$index-1].width<14 && p.x<76">{{p.start/1000}}s</span>
+        }
       </div>
     }
     <span class="end">{{total()/1000}}s</span>
