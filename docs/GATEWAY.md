@@ -1,6 +1,6 @@
 # 从 Windows 控制 Linux 隔离实验
 
-先按 [Linux 环境说明](LINUX-LAB.md) 配置 SSH 主机密钥、依赖和本机加密凭据。只在可信工作副本运行。API 会用当前 Windows 用户身份调用仓库脚本。网关只在临时私有网络中发起合成回显。
+先按 [Linux 环境说明](LINUX-LAB.md) 配置 SSH 主机密钥、依赖和本机加密凭据。只在可信工作副本运行。API 会用当前 Windows 用户身份调用仓库脚本。默认在临时私有网络中发起合成回显。选择 [LAN 路径](LAN.md) 后会在 .4 开启限时转发。
 
 ## 启动
 
@@ -16,7 +16,7 @@ $env:RELAXNETLAB_READ_TOKEN = [Convert]::ToHexString([Security.Cryptography.Rand
 $api = ./scripts/start-gateway.ps1
 ```
 
-仅启动一个实例。访问 http://127.0.0.1:5187 的「Linux 隔离实测」。用对应环境变量中的令牌登录。操作令牌可启动与取消，只读令牌可查询、订阅和导出。刷新页面需重新输入。不要输入 SSH 密码。避免把令牌写进日志、URL 或仓库。仅限本机，未提供跨设备登录或个人账户审计。
+仅启动一个实例。访问 http://127.0.0.1:5187 的「Linux 网关实测」。用对应环境变量中的令牌登录。操作令牌可启动与取消，只读令牌可查询、订阅和导出。刷新页面需重新输入。不要输入 SSH 密码。避免把令牌写进日志、URL 或仓库。仅限本机，未提供跨设备登录或个人账户审计。
 
 ## 在同一终端操作
 
@@ -29,7 +29,7 @@ dotnet $cli gateway get $job.runId
 dotnet $cli gateway cancel $job.runId
 ```
 
-仅支持 N01、N10、N11，同时只运行一个任务。取消受理后继续观察，等报告出现 restored 和 cleanup 并进入终态后再执行 `Stop-Process -Id $api.Id`，然后关闭当前终端以移除临时环境变量。强制结束进程可能无法确认清理。远端临时单元限时 60 秒，发生异常时检查 systemd 单元和命名空间再重试。
+隔离模式支持 N01、N10、N11，同时只运行一个任务。取消受理后继续观察，等报告出现 restored 和 cleanup 并进入终态后再执行 `Stop-Process -Id $api.Id`，然后关闭当前终端以移除临时环境变量。强制结束进程可能无法确认清理。远端临时单元限时 60 秒，发生异常时检查 systemd 单元和命名空间再重试。
 
 ## 数据和验证
 
@@ -45,3 +45,5 @@ pwsh -NoProfile -File tests/gateway-api.ps1
 pwsh -NoProfile -File tests/gateway-web.ps1
 pwsh -NoProfile -File tests/gateway-cli.ps1
 ```
+
+POST 请求可增加 profile 字段。probe、desk、rdp 分别对应局域网回显、RelaxDesk 和 MSTSC，仅接受 N01、N11。省略字段即使用隔离模式。局域网任务报告含累计计数和本机收到事件的 UTC 时间。可用 pwsh -NoProfile -File tests/lan-api.ps1 回归验证。
