@@ -22,7 +22,9 @@ sys.path.insert(0, str(ROOT / "src/RelaxNetLab.Linux"))
 from probes import check_stage, verify_path
 
 
-def run(user, profile, scenario):
+def run(user, profile, scenario, viewer=None):
+    if viewer and (profile != "desk" or scenario not in ("N01", "N11")):
+        raise ValueError("Viewer requires desk N01 or N11")
     if profile not in ("probe", "desk", "rdp") or scenario not in ("N01", "N11", "CHECK", "N90"):
         raise ValueError("Unknown LAN case")
     if scenario == "CHECK" and profile == "probe":
@@ -35,7 +37,7 @@ def run(user, profile, scenario):
     blob = base64.b64encode(zlib.compress(source)).decode("ascii")
     loader = f"import zlib,base64;exec(zlib.decompress(base64.b64decode('{blob}')))"
     command = shlex.join(["timeout", "-k", "2", "42", "python3", "-I", "-c",
-                          loader, profile, scenario])
+                          loader, profile, scenario] + (["negotiated"] if viewer else []))
     if packet:
         command = shlex.join(["sudo","-S","-p","","--","systemd-run","--quiet","--pipe","--collect","--wait",
                               "-p","RuntimeMaxSec=55","-p","TimeoutStopSec=2","-p","KillMode=control-group",
@@ -69,6 +71,8 @@ def run(user, profile, scenario):
                         return
 
             threading.Thread(target=watch, daemon=True).start()
+        process = None
+        port = None
         streams = []
         pending = []
         stages = []
@@ -76,16 +80,32 @@ def run(user, profile, scenario):
         try:
             for line in out:
                 message = json.loads(line)
+                if viewer and "readyPort" in message:
+                    if not process or message["readyPort"] != port:
+                        raise RuntimeError("Unexpected port response")
+                    process.stdin.write(b"ready\n")
+                    process.stdin.flush()
+                    continue
                 if message.get("packetCleanup"):
                     confirmed = True
                     continue
                 last = message
                 if not packet or last["kind"] != "cleanup":
                     print(line, end="", flush=True)
+                if viewer:
+                    last["observedLocalMs"] = time.time_ns() // 1_000_000
+                    line = json.dumps(last) + "\n"
                 report.write(line)
                 report.flush()
                 if last["kind"] == "stage":
                     stages.append(last["udpBlocked"])
+                    if viewer and len(stages) == 3:
+                        restored_ms = last["observedLocalMs"]
+                    if viewer and len(stages) == 1:
+                        from viewer_probe import launch
+                        process, port = launch(viewer, path, stack)
+                        control.write(str(port)+"\n")
+                        control.flush()
                     if scenario == "CHECK":
                         port = 48200 if profile == "desk" else 3389
                         with socket.create_connection((ENTRY, port), 6) as conn:
@@ -147,7 +167,10 @@ def run(user, profile, scenario):
                     raise RuntimeError(f"Unexpected {key}")
             print("PASS persistent TCP, two UDP mappings and bidirectional counters")
         else:
-            verify_path(last["counts"], scenario)
+            verify_path(last["counts"], scenario, port)
+            if process:
+                from viewer_probe import summarize
+                summarize(process, path, scenario, restored_ms)
 
 
 if __name__ == "__main__":

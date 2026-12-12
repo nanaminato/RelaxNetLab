@@ -22,7 +22,7 @@ async def copy_stream(reader, writer, stats, key):
     writer.write_eof()
 
 
-async def main(profile, scenario, hop=None):
+async def main(profile, scenario, hop=None, *, negotiated=False):
     target = "127.0.0.1" if profile == "probe" else SERVER
     tcp, ports = PROFILES[profile]
     if scenario not in ("N01", "N11", "CHECK", "N90"):
@@ -34,7 +34,33 @@ async def main(profile, scenario, hop=None):
     sockets = []
     servers = []
     stopped = aio.Event()
-    loop.add_reader(0, stopped.set)
+    if negotiated and (profile != "desk" or scenario not in ("N01", "N11") or hop):
+        raise ValueError("Negotiated ports require a dedicated desk test")
+    command = bytearray()
+
+    def on_control():
+        chunk = os.read(0, 8)
+        if not chunk or len(command) + len(chunk) > 6 or b"\n" in command:
+            stopped.set()
+            return
+        command.extend(chunk)
+        if b"\n" not in command:
+            return
+        if not command.endswith(b"\n") or not command[:-1].isdigit() or not stats["tcpConnected"]:
+            stopped.set()
+            return
+        port = int(command[:-1])
+        if not 49152 <= port <= 65535 and port not in ports:
+            stopped.set()
+            return
+        try:
+            bind_udp(port)
+        except OSError:
+            stopped.set()
+            return
+        print(json.dumps({"readyPort": port}), flush=True)
+
+    loop.add_reader(0, on_control if negotiated else stopped.set)
     blocked = False
 
     async def accept(reader, writer):
@@ -171,7 +197,7 @@ async def main(profile, scenario, hop=None):
             for port in ports:
                 echo_udp(port)
         servers.append(await aio.start_server(accept, ENTRY, tcp, reuse_address=True))
-        if scenario != "CHECK":
+        if scenario != "CHECK" and not negotiated:
             for port in ports:
                 bind_udp(port)
         start = time.monotonic()
@@ -220,4 +246,4 @@ if __name__ == "__main__":
     elif os.geteuid() == 0:
         raise PermissionError("Use an unprivileged SSH account")
     else:
-        aio.run(main(*sys.argv[1:]))
+        aio.run(main(*sys.argv[1:3], negotiated=sys.argv[3:]==["negotiated"]))

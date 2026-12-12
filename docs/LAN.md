@@ -48,3 +48,20 @@ N90 使用已核验 SSH 主机和 sudo 启动临时 systemd 单元，55 秒超�
 每个阶段切换时会卸载上一组队列并重新配置，耗时计入实际时间戳。上行和下行分别累计 hopUp、hopDown 的 Packets、Drops、Qlen。Qlen 是切换前尚未发出的队列长度之和，未合并进内核丢弃计数。包数是私有链路内核计数，可能包含 TCP ACK 或分段合并。TCP 在两端代理处终止，内部 Linux TCP 连接参与重传，此实验不能代表原始 Windows 端到端 TCP 的拥塞控制和重传时序。
 
 使用 pwsh -NoProfile -File tests/packet-api.ps1 验证角色、参数、TCP 和 UDP 断流与取消清理。tests/gateway-web.ps1 覆盖网页选择、LAN 回显及报告。现有 tools/recovery.py 仍只接受 N01、N11，不将 N90 自动计入应用基线。
+
+## 配套 Viewer 动态端口实测
+
+使用支持 `--gateway-probe` 的 Release Viewer。先断开现有控制会话，确认本机已保存并验证 .3:48200 的唯一设备，且允许从 .4 访问。测试会在前台展示远程画面。请勿同时从 Web 运行局域网转发。
+
+```powershell
+$viewer = 'D:\RelaxDesk\src\RelaxDesk.Viewer\bin\Release\net11.0-windows\RelaxDesk.Viewer.dll'
+./scripts/lan.ps1 -ProfileName desk -Scenario N01 -ViewerDll $viewer
+./scripts/lan.ps1 -ProfileName desk -Scenario N11 -ViewerDll $viewer
+python tests/viewer_checks.py
+```
+
+仅 CLI 的这两个场景支持自动启动 Viewer。网关临时进程以普通用户运行，先转发 TCP 48200。Viewer 校验原 Host 身份后，脚本将本轮协商的一个 UDP 端口通过 SSH 标准输入交给转发进程。仅允许 48201、48202 或 49152–65535 中的单个端口，仅 .2 → .4 → .3，端口不变。进程退出即释放。没有修改 Host 或系统防火墙。Web 和未指定 ViewerDll 的旧流程仍使用固定端口。
+
+在 reports/lan 下按同名 .jsonl 和 .viewer.log 复核阶段、包计数、收帧和呈现回调。first_after_stage_ms 从 Windows 收到第三阶段通知算起，包含采样误差。切换到 TCP 可能早于解除 UDP 阻断。成功条件包含初期 UDP 视频、网关双向流量、N11 实际丢弃、恢复后呈现以及 WPF 验收通过。桌面内容和负载会影响最大帧间隔。
+
+2026-12-12 单次实机观测，自动模式 N01 收到 180 帧，最大呈现间隔 334 ms。N11 阻断 UDP 3 秒，上行丢弃 10 包、下行 185 包，收到 153 帧，最大呈现间隔 3422 ms，第三阶段通知后 319 ms 收到 TCP 视频帧。两轮清理记录均有 tcpErrors=1，尚未区分关闭时的复位和其他连接错误。强制 UDP 的单独试验出现媒体超时。以上结果不能代表其他网络和编码模式。

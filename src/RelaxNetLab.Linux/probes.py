@@ -51,10 +51,10 @@ def receive_tcp(tcp, token):
         raise ValueError("TCP mismatch")
 
 
-def verify_path(counts, scenario):
+def verify_path(counts, scenario, port=None):
     if not all(counts.get(key) for key in ("tcpUpBytes", "tcpDownBytes")):
         raise RuntimeError("Missing bidirectional TCP evidence")
-    ports = [3389, 48201, 48202]
+    ports = [port] if port else [3389, 48201, 48202]
     if not any(counts.get(f"udp{port}Up") and counts.get(f"udp{port}Down") for port in ports):
         raise RuntimeError("Missing bidirectional UDP evidence, check fallback or bypass")
     if scenario == "N11" and not any(counts.get(k) for k in ("udpUpDropped", "udpDownDropped")):
