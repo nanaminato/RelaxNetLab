@@ -3,8 +3,7 @@
 <p>{{time(r.started)}} · {{r.runId.slice(0,8)}}</p>
 @if(r.plan;as plan){
   <p style="overflow-wrap:anywhere">{{plan.name}} · {{plan.protocol.toUpperCase()}}
-    @for(s of plan.stages;track $index){<span> · {{s.durationMs/1000}} 秒 / {{s.lossPercent}}%</span>}
-  </p>
+  </p><lab-plan-details [stages]="plan.stages"/>
 }
 @if(r.mode==='lan-desk' || r.mode==='lan-rdp'){
 <details><summary>画面采样编号</summary><code style="overflow-wrap:anywhere;user-select:all">{{r.runId}}</code></details>
@@ -27,7 +26,7 @@
 <small>TCP 回显 {{e.tcpMs}} ms · UDP 对照 {{e.udpMs}} ms</small>
 } @else if(r.scenarioId==='tcp-recovery' && e.tcpMs!==null){
 <p>{{labels[e.kind]}} · TCP {{e.tcpMs}} ms · UDP {{e.udpMs}} ms</p>
-} @else if(e.counts){
+} @else if(e.counts && r.mode!=='linux-isolated'){
 <div class="sample"><span>{{e.atMs}} ms<small>{{e.kind==='totals'?'合计':e.lossPercent?'阻断 UDP':'放行 UDP'}}</small></span>
 <span>{{count(e,up)}} / {{count(e,down)}}</span>
 <span>{{e.counts['udpUpDropped']||0}} / {{e.counts['udpDownDropped']||0}}</span></div>
@@ -36,7 +35,15 @@
 <span>{{e.kind==='stage'?e.atMs+' ms':labels[e.kind]}}
 @if(e.kind==='stage'){<small>计划丢包 {{e.lossPercent}}%</small>}</span>
 <span [class.lost]="e.tcpMs===null">{{echo(e.tcpMs)}}</span>
-<span [class.lost]="e.udpMs===null">{{echo(e.udpMs)}}</span></div>
+<span [class.lost]="e.udpMs===null">{{echo(e.udpMs)}}{{e.counts?' P50':''}}</span></div>
+@if(e.counts; as c){
+  <div class="train">
+    <span>UDP 收到 {{c['received']}} / {{c['sent']}} 包</span>
+    @if(c['received']){<span>P95 {{c['p95Us']/1000}} ms</span>}
+    @if(c['payloadKbps']){<span>回显载荷 {{c['payloadKbps']/1000}} Mbit/s</span>}
+    <span>网关丢弃 ↑ {{c['backDrops']}} ↓ {{c['frontDrops']}} 包</span>
+  </div>
+}
 } @else {<div class="event" [class.lost]="e.kind==='cleanup-unconfirmed'">{{labels[e.kind]}}</div>}
 } @empty {<p>正在准备临时网络…</p>}
 } @else {<h2>回显时间线</h2><p>暂无实测记录。选择场景后启动测试。</p>}

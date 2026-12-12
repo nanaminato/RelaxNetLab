@@ -1,6 +1,7 @@
 import {Injectable,signal} from '@angular/core';
 import type {Scenario} from '../simulation/store';
 
+import {advanced,options,validOptions} from './impairment';
 export type Plan = Scenario & {version:1};
 interface Entry {key:string; plan:Plan}
 const storageKey='relaxnetlab.plans.v1';
@@ -10,15 +11,15 @@ export function normalize(value:unknown):Plan {
   if(!p || p.version!==1 || !/^N[0-9]{2}$/.test(p.id) || p.target!=='lab-01' ||
      typeof p.name!=='string' || !p.name.trim() || p.name.length>64 || /[\x00-\x1f\x7f-\x9f]/.test(p.name) ||
      !['tcp','udp','all'].includes(p.protocol) || !Array.isArray(p.stages) || p.stages.length!==3 ||
-     p.stages.some(s=>!s || !Number.isInteger(s.durationMs) || s.durationMs%1000!==0 ||
+     p.stages.some(s=>!s || !validOptions(s,p.protocol) || !Number.isInteger(s.durationMs) || s.durationMs%1000!==0 ||
        s.durationMs<1000 || s.durationMs>120000 || !Number.isInteger(s.lossPercent) || s.lossPercent<0 || s.lossPercent>100))
     throw new Error('需要有效的 v1 三阶段计划，目标为 lab-01，每阶段 1～120 整秒。');
   return {version:1,id:'N90',target:'lab-01',name:p.name.trim(),protocol:p.protocol,
-    stages:p.stages.map(({durationMs,lossPercent})=>({durationMs,lossPercent}))};
+    stages:p.stages.map(s=>({durationMs:s.durationMs,lossPercent:s.lossPercent,...options(s)}))};
 }
 
 export function executable(plan:Plan) {
-  return plan.stages.every(s=>s.durationMs>=2000 && [0,100].includes(s.lossPercent))
+  return plan.stages.every(s=>s.durationMs>=(advanced(s)?3000:2000))
     && plan.stages.reduce((total,s)=>total+s.durationMs,0)<=40000;
 }
 

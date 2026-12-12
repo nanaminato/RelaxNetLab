@@ -1,6 +1,7 @@
 <div class="row heading">
   <div><h1>场景编辑器</h1><p>保存到当前浏览器，或通过 JSON 文件在设备之间传递计划。</p></div>
   <div class="actions">
+    <button (click)="preset()">载入弱网对照预设</button>
     <button (click)="file.click()">导入 JSON</button>
     <input hidden type="file" accept=".json,application/json" #file (change)="importFile(file)">
     <button [disabled]="!valid()" (click)="download()">导出 JSON</button>
@@ -30,11 +31,22 @@
     <div class="row"><h2>丢包计划</h2>@if(valid()){<small>共 {{seconds()}} 秒</small>}</div>
     @if(valid()){<lab-loss-chart [phases]="stages()"/>
       @if(eligible()){<p>保存后可在「Linux 网关实测」的隔离回显路径选择此计划。</p>}
-      @else {<p>仅可预演。隔离实测要求各阶段至少 2 秒，总计不超过 40 秒，丢包率为 0% 或 100%。</p>}
-    } @else {<p role="alert">请填写名称、1～120 整秒的时长和 0～100 的整数丢包率。</p>}
+      @else {<p>仅可预演。隔离实测要求各阶段至少 2 秒，总计不超过 40 秒，随机丢包或高级参数阶段至少 3 秒。</p>}
+    } @else {<p role="alert">检查名称、阶段时长（1～120 整秒）、丢包率（0～100 整数）和高级参数范围。</p>}
+    <div class="tuning"><b>高级参数</b><b>阶段 1</b><b>阶段 2</b><b>阶段 3</b></div>
+    @for(control of controls;track control.key){
+      <div class="tuning">
+        <span>{{control.label}}<small>0–{{control.max}}</small></span>
+        @for(stage of stages();track $index;let i=$index){
+          <input type="number" min="0" [max]="control.max" [attr.aria-label]="control.label+' 阶段 '+(i+1)"
+            [value]="stage[control.key]??0" (input)="update(i,control.key,$any($event.target).valueAsNumber)">
+        }
+      </div>
+    }
+    <p>各参数取整数。抖动不能超过延迟。限速为 0 表示不限速，队列为 0 使用默认值。突发仅适用于 UDP 或全部协议。</p>
     @if(sim.error()){<p role="alert">{{sim.error()}}</p>}
     <button class="start" [disabled]="!valid() || !!sim.active() || sim.busy()" (click)="run()">{{sim.active()?'已有预演在运行':'运行自定义预演'}}</button>
-    <small>本机 10 倍速模拟，不修改网络。</small>
+    <small>本机只预演时间与丢包计划，高级参数在隔离实测时生效。</small>
   </section>
 </div>
 <section class="history">

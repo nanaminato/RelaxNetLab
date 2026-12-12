@@ -52,7 +52,7 @@
     </select>
   </label>
   @if(vm.custom();as plan){
-    <p>{{plan.protocol.toUpperCase()}} · @for(s of plan.stages;track $index){<span>{{s.durationMs/1000}} 秒 / {{s.lossPercent}}% </span>}</p>
+    <b>{{plan.protocol.toUpperCase()}}</b><lab-plan-details [stages]="plan.stages"/>
   }
 }
 @if(vm.selected()==='tcp-recovery'){<p>分三轮阻断 TCP 1、3、5 秒。每轮保持原连接并验证 UDP 可达。仅测网络层。</p>}

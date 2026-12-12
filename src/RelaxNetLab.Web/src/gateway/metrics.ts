@@ -1,3 +1,4 @@
+import {controls} from '../shared/impairment';
 import type { Result } from './store';
 
 interface Point {
@@ -39,7 +40,8 @@ export function comparable(a:Result,b:Result) {
     a.mode===b.mode && a.scenarioId===b.scenarioId &&
     (a.scenarioId!=='N90' || (!!a.plan && !!b.plan && a.plan.protocol===b.plan.protocol &&
       a.plan.stages.length===b.plan.stages.length && a.plan.stages.every((s,i)=>
-        s.durationMs===b.plan!.stages[i].durationMs && s.lossPercent===b.plan!.stages[i].lossPercent)));
+        s.durationMs===b.plan!.stages[i].durationMs && s.lossPercent===b.plan!.stages[i].lossPercent &&
+        controls.every(c=>(s[c.key]??0)===(b.plan!.stages[i][c.key]??0)))));
 }
 
 export function progress(run:Result) {
@@ -50,5 +52,5 @@ export function progress(run:Result) {
   if (run.events.at(-1)?.kind==='restored') return '正在清理';
   if (!current) return '正在准备测试';
   if (tcp) return '已完成 '+stages.length+' / 3 轮';
-  return '阶段 '+stages.length+' / 3 · '+(current.lossPercent ? '正在阻断' : '正常放行');
+  return '阶段 '+stages.length+' / 3 · '+(current.lossPercent===100 ? '正在阻断' : current.counts && run.mode==='linux-isolated' ? '弱网采样' : '正常放行');
 }

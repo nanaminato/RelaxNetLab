@@ -1,9 +1,10 @@
 import { Component, inject, input } from '@angular/core';
 import { GatewaySummary } from './summary';
+import {PlanDetails} from '../shared/plan-details';
 import { GatewayStore, Result } from './store';
 
 @Component({
-  selector:'lab-report', imports:[GatewaySummary], templateUrl:'./report.html', styleUrl:'./report.css'
+  selector:'lab-report', imports:[PlanDetails, GatewaySummary], templateUrl:'./report.html', styleUrl:'./report.css'
 })
 export class GatewayReport {
   readonly result = input.required<Result | undefined>();

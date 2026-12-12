@@ -18,6 +18,14 @@ try {
   await page.getByLabel('协议').selectOption('udp');
   await click('保存场景');
   await page.getByText(/已保存 · 隔离联调/).waitFor();
+  await click('载入弱网对照预设');
+  await click('保存场景');
+  await page.getByText(/已保存 · UDP 弱网/).waitFor();
+  await page.setViewportSize({width:1366,height:950});
+  await page.screenshot({path:'reports/layout/impairment.png'});
+  await page.setViewportSize({width:375,height:800});
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  await page.setViewportSize({width:1366,height:950});
   await click('Linux 网关实测');
   async function login(token){
     await page.getByLabel('访问令牌').fill(token);
@@ -33,6 +41,12 @@ try {
   await page.locator('lab-report').getByText(/隔离联调/).waitFor();
   await page.locator('lab-report').getByText('已完成',{exact:true}).waitFor();
   await page.locator('lab-report').getByText('清理已确认').waitFor();
+  await page.getByLabel('已保存的场景').selectOption({label:'UDP 弱网与突发排队'});
+  await click('启动隔离实测');
+  await page.locator('lab-report').getByText(/UDP 弱网与突发排队/).waitFor();
+  await page.locator('lab-report').getByText('已完成',{exact:true}).waitFor({timeout:25000});
+  assert.equal(await page.locator('.train').count(),3);
+  await page.locator('.train').getByText(/回显载荷/).first().waitFor();
   await page.getByLabel('已保存的场景').selectOption('');
   await page.locator('.option[aria-pressed=true]').filter({hasText:'N11'}).waitFor();
   await click('启动隔离实测');

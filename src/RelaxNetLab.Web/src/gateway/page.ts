@@ -3,13 +3,14 @@ import { Device } from './device';
 import { progress } from './metrics';
 import { GatewayReport } from './report';
 import { GatewayHistory } from './history';
+import {PlanDetails} from '../shared/plan-details';
 import { GatewayStore } from './store';
 import { Scenarios } from '../shared/scenarios';
 import { Icon } from '../shared/icon';
 
 @Component({
   selector:'lab-gateway', templateUrl:'./page.html', styleUrl:'./page.css',
-  imports:[Device, Scenarios, Icon, GatewayReport, GatewayHistory], providers:[GatewayStore]
+  imports:[PlanDetails, Device, Scenarios, Icon, GatewayReport, GatewayHistory], providers:[GatewayStore]
 })
 export class GatewayPage {
   readonly deviceOnly = input(false);

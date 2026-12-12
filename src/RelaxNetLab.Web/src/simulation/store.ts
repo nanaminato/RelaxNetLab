@@ -1,8 +1,9 @@
 import { Injectable, signal, computed, DestroyRef, inject } from '@angular/core';
 
+import type {Stage} from '../shared/impairment';
 export interface Scenario {
   id:string; name:string; protocol:string; target:string;
-  stages:{ durationMs:number; lossPercent:number }[];
+  stages:Stage[];
 }
 export interface Run {
   runId:string; scenario:Scenario; status:string;

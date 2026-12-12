@@ -5,18 +5,30 @@ import {LossChart} from './loss-chart';
 import {Icon} from '../shared/icon';
 import {Library, Plan, executable, normalize} from '../shared/library';
 
+import {controls,Stage} from '../shared/impairment';
 const initial:Plan={version:1,id:'N90',target:'lab-01',name:'自定义预演',protocol:'all',
   stages:[12000,3000,20000].map((durationMs,i)=>({durationMs,lossPercent:i===1?100:0}))};
 
 @Component({
   selector:'lab-editor', imports:[LossChart,Icon],templateUrl:'./editor.html',
-  styles:`.fields{display:grid;grid-template-columns:38px 1fr 1fr;gap:8px;align-items:center}
+  styles:`.tuning{display:grid;grid-template-columns:minmax(115px,1.6fr) repeat(3,minmax(0,1fr));gap:6px;align-items:center;font-size:13px}
+    .tuning input{padding:7px 4px} .tuning small{display:block;font-size:11px}
+    @media(max-width:400px){.tuning{grid-template-columns:98px repeat(3,minmax(0,1fr))}}
+    .fields{display:grid;grid-template-columns:38px 1fr 1fr;gap:8px;align-items:center}
     input{min-width:0}input[hidden]{display:none}label{display:block;margin:14px 0}
     .actions,.record{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
     .record{justify-content:space-between;padding:12px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
     .record small,button+small{display:block;margin-top:6px}`
 })
 export class Editor {
+  readonly controls=controls;
+  preset(){
+    this.load({...initial,name:'UDP 弱网与突发排队',protocol:'udp',stages:[
+      {durationMs:3000,lossPercent:20,delayMs:25,jitterMs:5},
+      {durationMs:3000,lossPercent:0,rateMbps:2,burstPackets:96,queuePackets:128},
+      {durationMs:3000,lossPercent:0,rateMbps:2,burstPackets:96,queuePackets:12}
+    ]});
+  }
   readonly sim=inject(SimulationStore);
   readonly nav=inject(Navigation);
   readonly library=inject(Library);
@@ -31,7 +43,7 @@ export class Editor {
   readonly valid=computed(()=>{try{normalize(this.draft());return true;}catch{return false;}});
   readonly eligible=computed(()=>this.valid() && executable(this.draft()));
 
-  update(i:number,key:'durationMs'|'lossPercent',value:number){
+  update(i:number,key:keyof Stage,value:number){
     this.stages.update(stages=>stages.map((s,j)=>j===i?{...s,[key]:value}:s));
   }
 

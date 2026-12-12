@@ -2,3 +2,4 @@
 .sample small{display:block}
 .lost{color:var(--danger);font-weight:600}
 @media(max-width:500px){.sample{font-size:12px}}
+.train{display:flex;flex-wrap:wrap;gap:6px 16px;background:var(--canvas);color:var(--muted);font-size:13px;padding:10px;border-radius:6px}
