@@ -22,10 +22,10 @@ async def copy_stream(reader, writer, stats, key):
     writer.write_eof()
 
 
-async def main(profile, scenario):
+async def main(profile, scenario, hop=None):
     target = "127.0.0.1" if profile == "probe" else SERVER
     tcp, ports = PROFILES[profile]
-    if scenario not in ("N01", "N11", "CHECK"):
+    if scenario not in ("N01", "N11", "CHECK", "N90"):
         raise ValueError("Unsupported loss model")
     loop = aio.get_running_loop()
     stats = Counter()
@@ -39,6 +39,7 @@ async def main(profile, scenario):
 
     async def accept(reader, writer):
         upstream = None
+        internal = []
         current = aio.current_task()
         tasks = []
         try:
@@ -46,19 +47,32 @@ async def main(profile, scenario):
                 stats["rejected"] += 1
                 return
             sessions.add(current)
+            if hop and not hop.tcp:
+                stats["rejected"] += 1
+                return
             remote, upstream = await aio.wait_for(aio.open_connection(target, tcp), 4)
             stats["tcpConnected"] += 1
             if scenario == "CHECK":
                 stopped.set()
                 return
-            tasks = [aio.create_task(copy_stream(reader, upstream, stats, "tcpUpBytes")),
-                     aio.create_task(copy_stream(remote, writer, stats, "tcpDownBytes"))]
+            if hop:
+                left, right = hop.tcp.pop()
+                incoming, send_up = await aio.open_connection(sock=left)
+                outgoing, send_down = await aio.open_connection(sock=right)
+                internal.extend([send_up,send_down])
+                tasks.extend([aio.create_task(copy_stream(reader,send_up,stats,"tcpOfferedUp")),
+                              aio.create_task(copy_stream(remote,send_down,stats,"tcpOfferedDown"))])
+                reader, remote = outgoing, incoming
+            tasks.extend([aio.create_task(copy_stream(reader, upstream, stats, "tcpUpBytes")),
+                          aio.create_task(copy_stream(remote, writer, stats, "tcpDownBytes"))])
             await aio.gather(*tasks)
         except (OSError, aio.TimeoutError):
             stats["tcpErrors"] += 1
         finally:
             for task in tasks:
                 task.cancel()
+            for endpoint in internal:
+                endpoint.close()
             sessions.discard(current)
             writer.close()
             if upstream:
@@ -103,6 +117,12 @@ async def main(profile, scenario):
             except OSError:
                 stats["udpErrors"] += 1
 
+        def transfer(source, destination):
+            try:
+                destination.send(source.recv(65535))
+            except OSError:
+                stats["udpErrors"] += 1
+
         def forward():
             try:
                 data, peer = front.recvfrom(65535)
@@ -120,8 +140,16 @@ async def main(profile, scenario):
                     back.setblocking(False)
                     back.connect((target, port))
                     sockets.append(back)
-                    peers[peer] = back
-                    loop.add_reader(back, receive, back, peer)
+                    if hop:
+                        left, right = hop.udp.pop()
+                        sockets.extend([left,right])
+                        peers[peer] = left
+                        loop.add_reader(right, transfer, right, back)
+                        loop.add_reader(back, transfer, back, right)
+                        loop.add_reader(left, receive, left, peer)
+                    else:
+                        peers[peer] = back
+                        loop.add_reader(back, receive, back, peer)
                 peers[peer].send(data)
                 stats[f"udp{port}Up"] += 1
             except OSError:
@@ -132,8 +160,9 @@ async def main(profile, scenario):
     def event(kind):
         print(json.dumps(dict(kind=kind, profile=profile, scenario=scenario,
                               ms=round((time.monotonic()-start)*1000),
-                              udpBlocked=blocked, counts=dict(stats))), flush=True)
+                              udpBlocked=blocked, counts=dict(stats), lossPercent=loss)), flush=True)
 
+    loss = 0
     start = time.monotonic()
     try:
         if profile == "probe":
@@ -145,7 +174,19 @@ async def main(profile, scenario):
             for port in ports:
                 bind_udp(port)
         start = time.monotonic()
-        for deadline, blocked in [(12, False), (15, scenario == "N11"), (35, False)]:
+        durations = [s["durationMs"]/1000 for s in hop.plan["stages"]] if hop else [12,3,20]
+        deadline = 0
+        for index,duration in enumerate(durations):
+            deadline += duration
+            blocked = index==1 and scenario=="N11"
+            if hop:
+                for key, value in hop.advance().items():
+                    stats[key] = value
+                loss = hop.plan["stages"][index]["lossPercent"]
+                if not index:
+                    start = time.monotonic()
+            else:
+                loss = 100 if blocked else 0
             if blocked:
                 for sock, peer in echo_peers:
                     sock.sendto(b"reverse-check", peer)
@@ -157,6 +198,7 @@ async def main(profile, scenario):
                 pass
     finally:
         blocked = False
+        loss = 0
         for server in servers:
             server.close()
         for sock in sockets:
@@ -165,10 +207,16 @@ async def main(profile, scenario):
         for task in sessions:
             task.cancel()
         await aio.gather(*sessions, return_exceptions=True)
+        if hop:
+            for key, value in hop.advance(True).items():
+                stats[key] = value
         event("cleanup")
 
 
 if __name__ == "__main__":
-    if os.geteuid() == 0:
+    if sys.argv[2] == "N90":
+        run_packet(sys.argv[1], json.loads(sys.argv[3]))
+    elif os.geteuid() == 0:
         raise PermissionError("Use an unprivileged SSH account")
-    aio.run(main(*sys.argv[1:]))
+    else:
+        aio.run(main(*sys.argv[1:]))

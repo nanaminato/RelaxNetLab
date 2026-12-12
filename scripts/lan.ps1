@@ -1,7 +1,7 @@
 param(
     [ValidateSet('probe','desk','rdp')][string]$ProfileName='probe',
     [switch]$CheckOnly,
-    [ValidateSet('N01','N11')][string]$Scenario='N11'
+    [ValidateSet('N01','N11','N90')][string]$Scenario='N11'
 )
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot
