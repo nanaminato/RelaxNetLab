@@ -14,6 +14,7 @@ bool gateway = root != null && Path.IsPathFullyQualified(root) && File.Exists(Pa
 if (gateway)
 {
     builder.Services.AddSignalR();
+    builder.Services.AddSingleton(new GatewayHealth(root!));
     builder.Services.AddSingleton(_ => new GatewayStore(Path.Combine(root!, "reports")));
     builder.Services.AddSingleton(sp => new GatewayWorker(root!, sp.GetRequiredService<GatewayStore>(),
         sp.GetRequiredService<Microsoft.AspNetCore.SignalR.IHubContext<GatewayHub>>(),
@@ -67,9 +68,20 @@ api.MapGet("/runs", () =>
 {
     lock (gate) return history.Values.Select(s => s.Run.Snapshot()).Reverse().ToArray();
 });
-api.MapPost("/runs", IResult (StartRequest request) =>
+api.MapPost("/runs", (StartRequest request) => StartSimulation(catalog.SingleOrDefault(s => s.Id == request.ScenarioId)));
+api.MapPost("/preview", IResult (PreviewRequest request) =>
 {
-    var scenario = catalog.SingleOrDefault(s => s.Id == request.ScenarioId);
+    if (request.Stages is not { Length: 3 } ||
+        request.Stages.Any(s => s == null || s.DurationMs < 1000 || s.DurationMs % 1000 != 0))
+        return Results.BadRequest();
+    var plan = new Scenario(1, "N90", "自定义预演", "lab-01", request.Protocol, request.Stages);
+    try { plan.Validate(); }
+    catch (InvalidDataException) { return Results.BadRequest(); }
+    return StartSimulation(plan);
+});
+
+IResult StartSimulation(Scenario? scenario)
+{
     if (scenario == null) return Results.BadRequest("Unknown scenario");
     lock (gate)
     {
@@ -87,7 +99,7 @@ api.MapPost("/runs", IResult (StartRequest request) =>
         history.Add(run.Id, new Session(run, stop, task));
         return Results.Accepted($"/api/v1/runs/{run.Id}", run.Snapshot());
     }
-});
+}
 api.MapGet("/runs/{id:guid}", IResult (Guid id) =>
 {
     lock (gate) return history.TryGetValue(id, out var s) ? Results.Ok(s.Run.Snapshot()) : Results.NotFound();
@@ -111,6 +123,7 @@ api.MapGet("/features", () => new { gateway });
 if (gateway)
 {
     var live = api.MapGroup("/gateway");
+    live.MapGet("/health", (GatewayHealth health, CancellationToken ct) => health.Read(ct));
     live.MapGet("/access", (HttpContext ctx) => new { execute = ctx.Items["gateway-admin"] });
     live.MapGet("/runs", (GatewayStore store) => store.Latest());
     live.MapPost("/runs", (GatewayWorker worker, StartRequest request) => worker.Start(request.ScenarioId, request.Profile));
@@ -124,5 +137,6 @@ if (gateway)
 }
 app.Run();
 
+record PreviewRequest(string Protocol, Stage[] Stages);
 record StartRequest(string ScenarioId, string? Profile = null);
 record Session(Run Run, CancellationTokenSource Stop, Task<Report> Completion);
