@@ -2,6 +2,7 @@ import {Component, computed, DestroyRef, inject, input, signal} from '@angular/c
 import {HubConnection, HubConnectionBuilder, HttpTransportType} from '@microsoft/signalr';
 
 interface Sample {
+  blockedMs?:number; extraWaitMs?:number; retransmissions?:number;
   counts?:Record<string,number>;
   sequence:number; kind:string; atMs:number|null; tcpMs:number|null; udpMs:number|null; lossPercent:number|null;
 }
@@ -22,7 +23,7 @@ export class Gateway {
   modes:Record<string,string>={'linux-isolated':'隔离回显','lan-probe':'局域网回显','lan-desk':'RelaxDesk','lan-rdp':'MSTSC'};
   choose(value:string){
     this.profile.set(value);
-    if(value && this.selected()==='N10') this.selected.set('N11');
+    if(value && ['N10','tcp-recovery'].includes(this.selected())) this.selected.set('N11');
   }
   count(e:Sample,pattern:RegExp){
     return Object.entries(e.counts??{}).reduce((n,[k,v])=>n+(pattern.test(k)?v:0),0);

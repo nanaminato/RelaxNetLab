@@ -41,9 +41,9 @@ internal sealed class GatewayWorker(string root, GatewayStore store, IHubContext
 
     public IResult Start(string scenario, string? profile)
     {
-        if (profile != null && (profile is not ("probe" or "desk" or "rdp") || scenario == "N10"))
+        if (profile != null && (profile is not ("probe" or "desk" or "rdp") || scenario is not ("N01" or "N11")))
             return Results.BadRequest();
-        if (scenario is not ("N01" or "N10" or "N11")) return Results.BadRequest();
+        if (scenario is not ("N01" or "N10" or "N11" or "tcp-recovery")) return Results.BadRequest();
         lock (gate)
         {
             if (active != null || stopping) return Results.Conflict();
@@ -124,6 +124,18 @@ internal sealed class GatewayWorker(string root, GatewayStore store, IHubContext
                             LossPercent: msg.GetProperty("udpBlocked").GetBoolean() ? 100 : 0,
                             Counts: msg.GetProperty("counts").Deserialize<Dictionary<string, long>>(),
                             ObservedUtc: DateTimeOffset.UtcNow);
+                    }
+                    else if (scenario == "tcp-recovery" && msg.TryGetProperty("extra_wait_ms", out var wait))
+                    {
+                        int planned = msg.GetProperty("planned_ms").GetInt32();
+                        if (planned != (++stages * 2 - 1) * 1000)
+                            throw new InvalidDataException("Unexpected TCP interval");
+                        sample = new(seq, "tcp-recovery", PlannedMs: planned,
+                            TcpMs: msg.GetProperty("echo_ms").GetDouble(),
+                            UdpMs: msg.GetProperty("udp_ms").GetDouble(),
+                            BlockedMs: msg.GetProperty("blocked_ms").GetDouble(),
+                            ExtraWaitMs: wait.GetDouble(),
+                            Retransmissions: msg.GetProperty("retransmissions").GetInt32());
                     }
                     else if (msg.TryGetProperty("baseline_ms", out var baseline))
                     {

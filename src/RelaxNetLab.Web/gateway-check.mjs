@@ -32,6 +32,12 @@ try {
   const download=page.waitForEvent('download');
   await page.getByText('导出 CSV').first().click();
   assert.equal((await download).suggestedFilename(),list[0].runId+'.csv');
+  await click('TCP 持续连接恢复');
+  await click('启动隔离实测');
+  await page.getByText(/UDP 对照/).first().waitFor();
+  await click('取消实测');
+  await page.getByText('清理已确认').waitFor();
+  assert.match(await page.locator('small[aria-live]').innerText(),/已取消/);
   await page.getByLabel('测试路径').selectOption('probe');
   assert.ok(await page.getByRole('button',{name:/N10/}).isDisabled());
   await click('启动局域网实测');
