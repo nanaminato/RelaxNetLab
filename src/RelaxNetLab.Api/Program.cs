@@ -47,6 +47,7 @@ app.Use(async (context, next) =>
             context.Response.StatusCode = 401;
             return;
         }
+        context.Items["gateway-admin"] = admin;
         if (!admin && !HttpMethods.IsGet(request.Method) && !request.Path.StartsWithSegments("/api/v1/gateway/events"))
         {
             context.Response.StatusCode = 403;
@@ -110,6 +111,7 @@ api.MapGet("/features", () => new { gateway });
 if (gateway)
 {
     var live = api.MapGroup("/gateway");
+    live.MapGet("/access", (HttpContext ctx) => new { execute = ctx.Items["gateway-admin"] });
     live.MapGet("/runs", (GatewayStore store) => store.Latest());
     live.MapPost("/runs", (GatewayWorker worker, StartRequest request) => worker.Start(request.ScenarioId));
     live.MapGet("/runs/{id:guid}", IResult (GatewayStore store, Guid id) =>

@@ -1,3 +1,4 @@
+import { Gateway } from "./gateway";
 import { Component, signal, computed, DestroyRef, inject } from '@angular/core';
 import { bootstrapApplication } from '@angular/platform-browser';
 
@@ -10,8 +11,10 @@ interface Run {
   events:{sequence:number; atMs:number; kind:string; lossPercent:number}[];
 }
 
-@Component({selector:'lab-root', templateUrl:'./main.html'})
+@Component({selector:'lab-root', imports:[Gateway], templateUrl:'./main.html'})
 class Lab {
+  available=signal(false);
+  online=signal(false);
   catalog = signal<Scenario[]>([]);
   runs = signal<Run[]>([]);
   selected = signal('N10');
@@ -25,6 +28,7 @@ class Lab {
   private serial = 0;
 
   constructor() {
+    void this.request<{gateway:boolean}>("features").then(f=>this.available.set(f.gateway)).catch(()=>{});
     void this.refresh();
     const timer = setInterval(() => { if (!this.busy() && (this.active() || this.error())) void this.refresh(); }, 350);
     inject(DestroyRef).onDestroy(() => clearInterval(timer));

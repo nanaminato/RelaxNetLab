@@ -1,5 +1,6 @@
-<header><div class="wrap"><svg width="33" height="33" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#4856db"/><path d="M4 17h6l4-10 5 18 4-12 2 4h4" fill="none" stroke="white" stroke-width="2.4" stroke-linejoin="round"/></svg>RelaxNetLab<span class="badge">离线模拟</span></div></header>
+<header><div class="wrap"><svg width="33" height="33" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#4856db"/><path d="M4 17h6l4-10 5 18 4-12 2 4h4" fill="none" stroke="white" stroke-width="2.4" stroke-linejoin="round"/></svg>RelaxNetLab@if(available()){<button class="badge" (click)="online.set(!online())">{{online()?'返回离线预演':'Linux 隔离实测'}}</button>} @else {<span class="badge">离线模拟</span>}</div></header>
 <main class="wrap">
+@if(online()){<lab-gateway [catalog]="catalog()" />} @else {
 <h1>网络场景预演</h1>
 <p>按 10 倍速回放计划，不修改真实网络。时间轴显示模拟时间。</p>
 @if (error()) {<p role="alert">{{error()}}</p>}
@@ -31,4 +32,4 @@
 @for (r of runs(); track r.runId) {
 <div class="entry"><button class="link" (click)="show(r)">{{r.scenario.id}} · {{r.scenario.name}}</button><code>{{r.runId.slice(0,8)}}</code><span>{{labels[r.status]}}</span><a [href]="'/api/v1/runs/'+r.runId+'.csv'" download>导出 CSV</a></div>
 } @empty {<p>暂无记录。服务重启后会清空预演历史。</p>}
-</section></main>
+</section>} </main>

@@ -1,0 +1,47 @@
+<h1>Linux 隔离实测</h1>
+<p>在网关临时网络内发送 TCP 和 UDP 回显请求。每轮约 35 秒，不经过局域网业务设备。</p>
+@if(error()){<p role="alert">{{error()}}</p>}
+@if(!unlocked()){
+<section class="login"><h2>连接本机管理服务</h2>
+<p>请输入启动服务时生成的访问令牌。请勿输入 SSH 密码。</p>
+<label>访问令牌<input #key type="password" autocomplete="off" (keydown.enter)="!pending() && login(key)"></label>
+<button class="start" [disabled]="pending()" (click)="login(key)">验证令牌</button></section>
+} @else {
+<div class="row tools"><small>{{writable()?'操作员':'只读'}} · {{connected()?'实时同步':'定时刷新'}}</small>
+<button (click)="lock()">锁定</button></div>
+<div class="grid">
+<section><h2>选择场景</h2>
+@for(s of catalog();track s.id){
+<button class="option" [disabled]="!!active() || !writable()" [attr.aria-pressed]="selected()===s.id" (click)="selected.set(s.id)">
+<code>{{s.id}}</code>{{s.name}}<i></i></button>
+}
+@if(active();as a){
+<button class="stop" [disabled]="pending() || !writable() || a.status==='cancelling'" (click)="run(a)">{{a.status==='cancelling'?'等待清理':'取消实测'}}</button>
+} @else {
+<button class="start" [disabled]="pending() || !writable()" (click)="run()">启动隔离实测</button>
+}
+</section>
+<section>
+@if(current(); as r){
+<div class="row"><h2>{{r.scenarioId}} · 回显时间线</h2><small aria-live="polite">{{labels[r.status]}}</small></div>
+<p>{{time(r.started)}} · {{r.runId.slice(0,8)}}</p>
+<div class="sample"><b>阶段</b><b>TCP</b><b>UDP</b></div>
+@for(e of r.events;track e.sequence){
+@if (e.kind==='stage' || e.kind==='baseline' || e.kind==='restored'){
+<div class="sample">
+<span>{{e.kind==='stage'?e.atMs+' ms':labels[e.kind]}}
+@if(e.kind==='stage'){<small>计划丢包 {{e.lossPercent}}%</small>}</span>
+<span [class.lost]="e.tcpMs===null">{{echo(e.tcpMs)}}</span>
+<span [class.lost]="e.udpMs===null">{{echo(e.udpMs)}}</span></div>
+} @else {<div class="event" [class.lost]="e.kind==='cleanup-unconfirmed'">{{labels[e.kind]}}</div>}
+} @empty {<p>正在准备临时网络…</p>}
+} @else {<h2>回显时间线</h2><p>暂无实测记录。选择场景后启动测试。</p>}
+</section></div>
+<section class="history"><div class="row"><h2>最近 50 次实测</h2><button (click)="refresh()">刷新</button></div>
+@for(r of runs();track r.runId){
+<div class="entry"><button (click)="picked.set(r.runId)">{{r.scenarioId}} · {{time(r.started)}}</button>
+<code>{{r.runId.slice(0,8)}}</code><span>{{labels[r.status]}}</span>
+<button (click)="download(r.runId)">导出 CSV</button></div>
+}
+</section>
+}

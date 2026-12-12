@@ -1,0 +1,9 @@
+.tools{margin-bottom:14px}
+.login{max-width:520px}
+input{display:block;margin-top:6px;width:100%;font:inherit;border:1px solid #bcc3d1;border-radius:8px;padding:10px}
+.sample{display:grid;grid-template-columns:1.4fr 1fr 1fr;padding:10px 0;border-bottom:1px solid #edf0f6;font-size:14px}
+.sample small{display:block;font-size:12px}
+.lost{color:#a83b28;font-weight:600}
+button:disabled{opacity:.6}
+.entry button:last-child{text-align:right;width:auto}
+@media(max-width:500px){.sample{font-size:12px}.entry button{font-size:12px}}
