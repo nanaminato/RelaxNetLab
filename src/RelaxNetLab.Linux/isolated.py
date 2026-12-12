@@ -255,7 +255,7 @@ def replay(plan, control, managed=False):
             actual = round(1000 * (time.monotonic() - start))
             result = probe()
             print(json.dumps(dict(scenario=plan["id"], sequence=index + 1,
-                                  planned_ms=elapsed, applied_ms=actual, echo_ms=result)), flush=True)
+                                  planned_ms=elapsed, applied_ms=actual, loss_percent=loss, echo_ms=result)), flush=True)
             for name, value in result.items():
                 if (value is None) != (loss == 100 and protocol in ("all", name)):
                     raise RuntimeError(f"Unexpected {name} delivery")

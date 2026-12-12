@@ -1,0 +1,141 @@
+using System.Diagnostics;
+using System.Text.Json;
+using Microsoft.AspNetCore.SignalR;
+
+internal sealed class GatewayHub : Hub { }
+
+internal sealed class GatewayWorker(string root, GatewayStore store, IHubContext<GatewayHub> hub,
+    ILogger<GatewayWorker> log) : IHostedService
+{
+    private readonly Lock gate = new();
+    private GatewayRun? active;
+    private Task? task;
+    private bool stopping;
+    private string Flag(Guid id) => Path.Combine(root, "reports", "control", $"{id}.cancel");
+
+    public Task StartAsync(CancellationToken ct) => Task.CompletedTask;
+    public async Task StopAsync(CancellationToken ct)
+    {
+        Task? pending;
+        lock (gate)
+        {
+            stopping = true;
+            if (active != null) Cancel(active.RunId);
+            pending = task;
+        }
+        if (pending != null) await pending.WaitAsync(ct);
+    }
+
+    private void Publish(GatewayRun run)
+    {
+        store.Save(run);
+        active = run;
+        _ = NotifyAsync(run.RunId);
+    }
+
+    private async Task NotifyAsync(Guid id)
+    {
+        try { await hub.Clients.All.SendAsync("changed", id); }
+        catch (Exception ex) { log.LogWarning(ex, "Snapshot notification failed"); }
+    }
+
+    public IResult Start(string scenario)
+    {
+        if (scenario is not ("N01" or "N10" or "N11")) return Results.BadRequest();
+        lock (gate)
+        {
+            if (active != null || stopping) return Results.Conflict();
+            var run = new GatewayRun(Guid.NewGuid(), scenario, DateTimeOffset.UtcNow, "running", []);
+            Publish(run);
+            task = Task.Run(() => Execute(run.RunId, scenario));
+            return Results.Accepted($"/api/v1/gateway/runs/{run.RunId}", run);
+        }
+    }
+
+    public IResult Cancel(Guid id)
+    {
+        lock (gate)
+        {
+            if (active?.RunId != id) return Results.NotFound();
+            if (active.Status != "cancelling")
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(Flag(id))!);
+                File.WriteAllText(Flag(id), "");
+                Publish(active.Append("cancel-requested", "cancelling"));
+            }
+            return Results.Accepted(value: active);
+        }
+    }
+
+    private async Task Execute(Guid id, string scenario)
+    {
+        var start = new ProcessStartInfo("pwsh")
+        {
+            WorkingDirectory = root, RedirectStandardOutput = true, RedirectStandardError = true,
+            UseShellExecute = false, CreateNoWindow = true,
+            ArgumentList = { "-NoProfile", "-NonInteractive", "-File", Path.Combine(root, "tests", "gateway.ps1"), scenario }
+        };
+        start.Environment.Remove("RELAXNETLAB_TOKEN");
+        start.Environment.Remove("RELAXNETLAB_READ_TOKEN");
+        start.Environment["RELAXNETLAB_RUN_ID"] = id.ToString();
+        using var child = new Process { StartInfo = start };
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(85));
+        bool started = false, cleaned = false, cancelled = false;
+        int baselines = 0, stages = 0;
+        string outcome = "failed";
+        try
+        {
+            started = child.Start();
+            var errors = child.StandardError.ReadToEndAsync(deadline.Token);
+            while (await child.StandardOutput.ReadLineAsync(deadline.Token) is { } line)
+            {
+                if (!line.StartsWith('{')) continue;
+                using var doc = JsonDocument.Parse(line);
+                var msg = doc.RootElement;
+                if (msg.TryGetProperty("cleanup", out var ok)) { cleaned = ok.GetBoolean(); continue; }
+                if (msg.TryGetProperty("cancelled", out var stop)) { cancelled = stop.GetBoolean(); continue; }
+                lock (gate)
+                {
+                    var run = active!;
+                    int seq = run.Events.Length + 1;
+                    GatewayEvent sample;
+                    if (msg.TryGetProperty("baseline_ms", out var baseline))
+                    {
+                        sample = new(seq, ++baselines == 1 ? "baseline" : "restored",
+                            TcpMs: baseline.GetProperty("tcp").GetDouble(), UdpMs: baseline.GetProperty("udp").GetDouble());
+                    }
+                    else
+                    {
+                        if (msg.GetProperty("scenario").GetString() != scenario ||
+                            msg.GetProperty("sequence").GetInt32() != ++stages)
+                            throw new InvalidDataException("Unexpected stage");
+                        var echo = msg.GetProperty("echo_ms");
+                        sample = new(seq, "stage", msg.GetProperty("applied_ms").GetInt32(),
+                            msg.GetProperty("planned_ms").GetInt32(), echo.GetProperty("tcp").Deserialize<double?>(),
+                            echo.GetProperty("udp").Deserialize<double?>(), msg.GetProperty("loss_percent").GetInt32());
+                    }
+                    Publish(run with { Events = [.. run.Events, sample] });
+                }
+            }
+            await child.WaitForExitAsync(deadline.Token);
+            await errors;
+            if (child.ExitCode == 0 && cleaned && baselines == 2 && (cancelled || stages == 3))
+                outcome = cancelled ? "cancelled" : "completed";
+        }
+        catch (Exception error)
+        {
+            log.LogWarning("Gateway run {Id} failed ({ErrorType})", id, error.GetType().Name);
+        }
+        finally
+        {
+            if (started && !child.HasExited) child.Kill(entireProcessTree: true);
+            lock (gate)
+            {
+                var final = active!.Append(cleaned ? "cleanup" : "cleanup-unconfirmed", outcome);
+                Publish(final);
+                active = null;
+                File.Delete(Flag(id));
+            }
+        }
+    }
+}

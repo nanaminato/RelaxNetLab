@@ -6,6 +6,20 @@ var builder = WebApplication.CreateBuilder(new WebApplicationOptions
     Args = args, ContentRootPath = AppContext.BaseDirectory
 });
 builder.WebHost.UseUrls(origin);
+var root = Environment.GetEnvironmentVariable("RELAXNETLAB_ROOT");
+var token = Environment.GetEnvironmentVariable("RELAXNETLAB_TOKEN");
+var readToken = Environment.GetEnvironmentVariable("RELAXNETLAB_READ_TOKEN");
+bool gateway = root != null && Path.IsPathFullyQualified(root) && File.Exists(Path.Combine(root, ".gateway.local.xml"))
+    && File.Exists(Path.Combine(root, "tests", "gateway.ps1")) && token is { Length: >= 32 };
+if (gateway)
+{
+    builder.Services.AddSignalR();
+    builder.Services.AddSingleton(_ => new GatewayStore(Path.Combine(root!, "reports")));
+    builder.Services.AddSingleton(sp => new GatewayWorker(root!, sp.GetRequiredService<GatewayStore>(),
+        sp.GetRequiredService<Microsoft.AspNetCore.SignalR.IHubContext<GatewayHub>>(),
+        sp.GetRequiredService<ILogger<GatewayWorker>>()));
+    builder.Services.AddHostedService(sp => sp.GetRequiredService<GatewayWorker>());
+}
 var app = builder.Build();
 var catalog = Scenario.Catalog();
 var engine = new Simulation();
@@ -20,6 +34,24 @@ app.Use(async (context, next) =>
     {
         context.Response.StatusCode = 403;
         return;
+    }
+    if (gateway && request.Path.StartsWithSegments("/api/v1/gateway"))
+    {
+        bool Matches(string? key) => key is { Length: >= 32 } &&
+            System.Security.Cryptography.CryptographicOperations.FixedTimeEquals(
+                System.Text.Encoding.UTF8.GetBytes(request.Headers.Authorization.ToString()),
+                System.Text.Encoding.UTF8.GetBytes($"Bearer {key}"));
+        bool admin = Matches(token);
+        if (!admin && !Matches(readToken))
+        {
+            context.Response.StatusCode = 401;
+            return;
+        }
+        if (!admin && !HttpMethods.IsGet(request.Method) && !request.Path.StartsWithSegments("/api/v1/gateway/events"))
+        {
+            context.Response.StatusCode = 403;
+            return;
+        }
     }
     context.Response.Headers.CacheControl = "no-store";
     context.Response.Headers["X-Frame-Options"] = "DENY";
@@ -74,6 +106,20 @@ api.MapPost("/runs/{id:guid}/cancel", async Task<IResult> (Guid id, HttpRequest 
     }
     return Results.Ok(await session.Completion);
 });
+api.MapGet("/features", () => new { gateway });
+if (gateway)
+{
+    var live = api.MapGroup("/gateway");
+    live.MapGet("/runs", (GatewayStore store) => store.Latest());
+    live.MapPost("/runs", (GatewayWorker worker, StartRequest request) => worker.Start(request.ScenarioId));
+    live.MapGet("/runs/{id:guid}", IResult (GatewayStore store, Guid id) =>
+        store.Latest(id).FirstOrDefault() is { } run ? Results.Ok(run) : Results.NotFound());
+    live.MapGet("/runs/{id:guid}.csv", IResult (GatewayStore store, Guid id) =>
+        store.Latest(id).FirstOrDefault() is { } run ? Results.Text(run.Csv(), "text/csv") : Results.NotFound());
+    live.MapPost("/runs/{id:guid}/cancel", (GatewayWorker worker, Guid id) => worker.Cancel(id));
+    app.MapHub<GatewayHub>("/api/v1/gateway/events", o =>
+        o.Transports = Microsoft.AspNetCore.Http.Connections.HttpTransportType.LongPolling);
+}
 app.Run();
 
 record StartRequest(string ScenarioId);

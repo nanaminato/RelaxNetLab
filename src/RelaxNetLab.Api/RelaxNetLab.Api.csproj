@@ -2,4 +2,7 @@
   <ItemGroup>
     <Content Include="../RelaxNetLab.Web/dist/site/**/*" Link="wwwroot/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="11.0.0" />
+  </ItemGroup>
 </Project>
