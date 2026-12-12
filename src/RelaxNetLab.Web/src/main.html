@@ -17,7 +17,7 @@
       <lab-icon [name]="item.icon"/>{{item.label}}
     </button>
   }
-  <div class="host"><lab-icon name="pc"/><div>{{host==='127.0.0.1:5187'?'本机管理服务':sim.native()?'Ubuntu 管理服务':'局域网预演'}}<small>{{host}}</small></div></div>
+  <div class="host"><lab-icon name="pc"/><div>{{host==='127.0.0.1:5187'?'本机管理服务':sim.featureState()==='loading'?'正在识别服务':sim.featureState()==='error'?'服务类型未知':sim.native()?'Ubuntu 管理服务':'局域网预演'}}<small>{{host}}</small></div></div>
 </nav>
 <main>
 @if(nav.page()==='reports' || nav.page()==='archive'){
@@ -33,6 +33,13 @@
 @else if(nav.page()==='topology'){<lab-topology/>}
 @else if(nav.page()==='reports'){<lab-reports/>}
 @else if(nav.page()==='simulation'){<lab-simulation/>}
+@else if(sim.featureState()==='loading'){
+  <section class="login" role="status">正在检查网关服务…</section>
+}
+@else if(sim.featureState()==='error'){
+  <section class="login"><h2 role="alert">无法获取网关服务状态</h2>
+  <button class="start" (click)="sim.loadFeatures()">重新检查</button></section>
+}
 @else if(sim.available()){<lab-gateway [catalog]="sim.catalog()" [deviceOnly]="nav.page()==='device'" [reportsOnly]="nav.page()==='archive'"/>}
 @else {
   @if(nav.page()==='gateway'){<h1>Linux 网关实测</h1>}

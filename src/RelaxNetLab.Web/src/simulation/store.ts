@@ -27,8 +27,21 @@ export class SimulationStore {
   labels:Record<string,string> = {running:'预演中', completed:'已完成', cancelled:'已取消', failed:'失败', restored:'已复原'};
   private serial = 0;
 
+  featureState = signal<'loading'|'ready'|'error'>('loading');
+  async loadFeatures() {
+    this.featureState.set('loading');
+    try {
+      const features = await this.request<{gateway:boolean;native:boolean}>('features');
+      this.native.set(features.native);
+      this.available.set(features.gateway);
+      this.featureState.set('ready');
+    } catch {
+      this.featureState.set('error');
+    }
+  }
+
   constructor() {
-    void this.request<{gateway:boolean;native:boolean}>("features").then(f=>{this.native.set(f.native);this.available.set(f.gateway);}).catch(()=>{});
+    void this.loadFeatures();
     void this.refresh();
     const timer = setInterval(() => { if (!this.busy() && (this.active() || this.error())) void this.refresh(); }, 350);
     inject(DestroyRef).onDestroy(() => clearInterval(timer));
