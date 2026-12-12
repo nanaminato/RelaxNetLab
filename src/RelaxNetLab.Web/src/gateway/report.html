@@ -29,7 +29,7 @@
 } @else if(r.scenarioId==='tcp-recovery' && e.tcpMs!==null){
 <p>{{labels[e.kind]}} · TCP {{e.tcpMs}} ms · UDP {{e.udpMs}} ms</p>
 } @else if(e.counts && r.mode!=='linux-isolated' && r.scenarioId==='N90'){
-<div class="sample"><span>{{e.atMs}} ms<small>{{e.kind==='totals'?'合计':'计划丢包 '+e.lossPercent+'%'}}</small></span>
+<div class="sample"><span>{{e.atMs}} ms<small>{{e.kind==='totals'?'合计':lossScope(r)+' 计划丢包 '+e.lossPercent+'%'}}</small></span>
 <span>{{e.counts['hopUpPackets']??0}} / {{e.counts['hopDownPackets']??0}}</span>
 <span>{{e.counts['hopUpDrops']??0}} / {{e.counts['hopDownDrops']??0}}</span></div>
 @if(e.kind==='totals'){
@@ -42,7 +42,7 @@
 } @else if (e.kind==='stage' || e.kind==='baseline' || e.kind==='restored'){
 <div class="sample">
 <span>{{e.kind==='stage'?e.atMs+' ms':labels[e.kind]}}
-@if(e.kind==='stage'){<small>计划丢包 {{e.lossPercent}}%</small>}</span>
+@if(e.kind==='stage'){<small>{{lossScope(r)}} 计划丢包 {{e.lossPercent}}%</small>}</span>
 <span [class.lost]="e.tcpMs===null">{{echo(e.tcpMs)}}</span>
 <span [class.lost]="e.udpMs===null">{{echo(e.udpMs)}}{{e.counts?' P50':''}}</span></div>
 @if(e.counts; as c){

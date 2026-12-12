@@ -51,6 +51,12 @@ export function comparable(a:Result,b:Result) {
         controls.every(c=>(s[c.key]??0)===(b.plan!.stages[i][c.key]??0)))));
 }
 
+export function lossScope(run:Result) {
+  const protocol = run.plan?.protocol.toUpperCase();
+  if (protocol === 'TCP' || protocol === 'UDP') return protocol;
+  return run.scenarioId === 'N11' ? 'UDP' : 'TCP + UDP';
+}
+
 export function progress(run:Result) {
   const tcp = run.scenarioId==='tcp-recovery';
   const stages = run.events.filter(e=>e.kind===(tcp?'tcp-recovery':'stage'));
@@ -59,5 +65,5 @@ export function progress(run:Result) {
   if (run.events.at(-1)?.kind==='restored') return '正在清理';
   if (!current) return '正在准备测试';
   if (tcp) return '已完成 '+stages.length+' / 3 轮';
-  return '阶段 '+stages.length+' / 3 · '+(current.lossPercent===100 ? '正在阻断' : current.counts && run.scenarioId==='N90' ? '弱网采样' : '正常放行');
+  return '阶段 '+stages.length+' / 3 · '+(current.lossPercent===100 ? '正在阻断 '+lossScope(run) : current.lossPercent ? lossScope(run)+' 计划丢包 '+current.lossPercent+'%' : current.counts && run.scenarioId==='N90' ? '弱网采样' : '正常放行');
 }

@@ -1,3 +1,4 @@
+import { lossScope } from './metrics';
 import { Component, inject, input } from '@angular/core';
 import { GatewaySummary } from './summary';
 import {PlanDetails} from '../shared/plan-details';
@@ -7,6 +8,7 @@ import { GatewayStore, Result } from './store';
   selector:'lab-report', imports:[PlanDetails, GatewaySummary], templateUrl:'./report.html', styleUrl:'./report.css'
 })
 export class GatewayReport {
+  readonly lossScope = lossScope;
   readonly result = input.required<Result | undefined>();
   private readonly store = inject(GatewayStore);
   readonly history = this.store.runs;
