@@ -6,7 +6,7 @@
     <path d="M4 17h6l4-10 5 18 4-12 2 4h3" fill="none" stroke="white" stroke-width="2.4" stroke-linejoin="round"/>
   </svg>
   <strong>RelaxNetLab</strong><span class="product">网络测试中心</span>
-  <span class="connection" [class.warning]="sim.error()"><i></i>{{sim.error()?'服务异常':sim.catalog().length?'本机服务已连接':'正在连接'}}</span>
+  <span class="connection" [class.warning]="sim.error()"><i></i>{{sim.error()?'服务异常':sim.catalog().length?'服务已连接':'正在连接'}}</span>
   <button class="icon" [attr.aria-label]="prefs.dark()?'切换浅色模式':'切换深色模式'" (click)="prefs.toggleTheme()"><lab-icon [name]="prefs.dark()?'sun':'moon'"/></button>
 </header>
 <div class="layout">
@@ -17,7 +17,7 @@
       <lab-icon [name]="item.icon"/>{{item.label}}
     </button>
   }
-  <div class="host"><lab-icon name="pc"/><div>本机管理服务<small>127.0.0.1:5187</small></div></div>
+  <div class="host"><lab-icon name="pc"/><div>{{host==='127.0.0.1:5187'?'本机管理服务':'局域网预演'}}<small>{{host}}</small></div></div>
 </nav>
 <main>
 @if(nav.page()==='reports' || nav.page()==='archive'){
@@ -38,7 +38,11 @@
   @if(nav.page()==='gateway'){<h1>Linux 网关实测</h1>}
   @if(nav.page()==='device'){<h1>网关设备</h1>}
   <section class="login"><lab-icon name="network"/><h2>网关控制尚未启用</h2>
-  <p>请先配置网关凭据和访问令牌，再通过项目中的 <code>scripts/start-gateway.ps1</code> 启动本机服务。</p>
+  @if(host==='127.0.0.1:5187'){
+    <p>请先配置网关凭据和访问令牌，再通过项目中的 <code>scripts/start-gateway.ps1</code> 启动本机服务。</p>
+  } @else {
+    <p>当前为局域网预演站点。请在 Windows 管理电脑上打开本机管理端进行网关实测。</p>
+  }
   <button class="start" (click)="nav.go('simulation')">返回场景预演</button></section>
 }
 </main></div></div>

@@ -75,3 +75,9 @@ tests/web.ps1 还会验证拓扑切换、浏览器后退及按场景返回预演
 ### 高级阶段参数
 
 shared/impairment.ts 定义参数范围、校验和阶段说明，shared/plan-details.ts 供启动前核对与历史详情共用。导入、保存和比较 N90 时包含延迟、抖动、限速、突发和队列参数。报告中仅在隔离高级阶段显示多包统计。具体测量口径参见 [弱网与突发对照](GATEWAY.md#弱网与突发对照)。
+
+## Linux 局域网预演站点
+
+Linux 发布包在 RELAXNETLAB_LAN_PREVIEW=1 时仅绑定 192.168.1.4:5187，应用层仅接受来自 192.168.1.2 且 Host 和 Origin 符合预期的请求。网关控制强制关闭。仅在可信实验局域网使用 HTTP 预演，不在该站点输入令牌或其他凭据。默认部署仍绑定 Windows 管理机回环地址。两个入口的浏览器场景库按来源隔离，使用 JSON 传递计划。
+
+本次试部署使用 Linux 自包含发布包和临时 systemd 单元 relaxnetlab-preview.service。使用 systemctl status relaxnetlab-preview 查看状态，使用 sudo systemctl stop relaxnetlab-preview 停止。重启后不自动启动。

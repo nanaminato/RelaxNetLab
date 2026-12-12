@@ -6,7 +6,7 @@
 <div class="cards">
   <section><h2><lab-icon name="list"/>预演场景</h2><strong>{{sim.catalog().length}}</strong><small>{{sim.active()?'正在预演 '+sim.active()?.scenario?.id:'无运行中预演'}}</small></section>
   <section><h2><lab-icon name="history"/>已完成预演</h2><strong>{{completed()}} / {{sim.runs().length}}</strong><small>本次服务运行期间</small></section>
-  <section><h2><lab-icon name="network"/>网关控制</h2><strong>{{sim.available()?'已启用':'未启用'}}</strong><small>本机 API 配置</small></section>
+  <section><h2><lab-icon name="network"/>网关控制</h2><strong>{{sim.available()?'已启用':'未启用'}}</strong><small>当前 API 配置</small></section>
 </div>
 <lab-topology [compact]="true"/>
 <section class="recent">

@@ -1,6 +1,9 @@
 using RelaxNetLab.Core;
 
-const string origin = "http://127.0.0.1:5187";
+bool preview = OperatingSystem.IsLinux() &&
+    Environment.GetEnvironmentVariable("RELAXNETLAB_LAN_PREVIEW") == "1";
+string authority = preview ? "192.168.1.4:5187" : "127.0.0.1:5187";
+string origin = "http://" + authority;
 var builder = WebApplication.CreateBuilder(new WebApplicationOptions
 {
     Args = args, ContentRootPath = AppContext.BaseDirectory
@@ -9,7 +12,7 @@ builder.WebHost.UseUrls(origin);
 var root = Environment.GetEnvironmentVariable("RELAXNETLAB_ROOT");
 var token = Environment.GetEnvironmentVariable("RELAXNETLAB_TOKEN");
 var readToken = Environment.GetEnvironmentVariable("RELAXNETLAB_READ_TOKEN");
-bool gateway = root != null && Path.IsPathFullyQualified(root) && File.Exists(Path.Combine(root, ".gateway.local.xml"))
+bool gateway = !preview && root != null && Path.IsPathFullyQualified(root) && File.Exists(Path.Combine(root, ".gateway.local.xml"))
     && File.Exists(Path.Combine(root, "tests", "gateway.ps1")) && token is { Length: >= 32 };
 if (gateway)
 {
@@ -30,7 +33,8 @@ var history = new Dictionary<Guid, Session>();
 app.Use(async (context, next) =>
 {
     var request = context.Request;
-    if (request.Host.Value != "127.0.0.1:5187" ||
+    if ((preview && context.Connection.RemoteIpAddress?.ToString() != "192.168.1.2") ||
+        request.Host.Value != authority ||
         (request.Headers.ContainsKey("Origin") && request.Headers.Origin.ToString() != origin))
     {
         context.Response.StatusCode = 403;

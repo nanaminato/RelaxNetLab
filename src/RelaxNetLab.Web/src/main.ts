@@ -18,6 +18,7 @@ import { Icon } from './shared/icon';
   providers:[Library,Preferences,SimulationStore,Navigation], templateUrl:'./main.html'
 })
 class Lab {
+  readonly host = location.host;
   readonly sim = inject(SimulationStore);
   readonly nav = inject(Navigation);
   readonly prefs = inject(Preferences);

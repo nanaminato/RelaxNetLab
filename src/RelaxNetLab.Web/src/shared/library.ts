@@ -4,6 +4,14 @@ import type {Scenario} from '../simulation/store';
 import {advanced,options,validOptions} from './impairment';
 export type Plan = Scenario & {version:1};
 interface Entry {key:string; plan:Plan}
+// LAN HTTP previews do not expose the secure-context randomUUID method.
+function entryKey(){
+  const bytes=crypto.getRandomValues(new Uint8Array(16));
+  bytes[6]=(bytes[6]&15)|64;
+  bytes[8]=(bytes[8]&63)|128;
+  const hex=Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');
+  return [hex.slice(0,8),hex.slice(8,12),hex.slice(12,16),hex.slice(16,20),hex.slice(20)].join('-');
+}
 const storageKey='relaxnetlab.plans.v1';
 
 export function normalize(value:unknown):Plan {
@@ -45,7 +53,7 @@ export class Library {
     const plan=normalize(draft);
     if(this.items().some(r=>r.key!==key && r.plan.name===plan.name))
       throw new Error('同名场景已存在，请更换名称。');
-    const entry={key:key||crypto.randomUUID(),plan};
+    const entry={key:key||entryKey(),plan};
     this.commit([entry,...this.items().filter(r=>r.key!==key)]);
     return entry.key;
   }
