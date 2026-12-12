@@ -15,6 +15,7 @@ try {
   await click('场景编辑器');
   await page.getByLabel('场景名称').fill('隔离联调');
   for(let n=1;n<=3;n++)await page.getByLabel('阶段 '+n+' 时长').fill('2');
+  await page.getByLabel('阶段 3 时长').fill('3');
   await page.getByLabel('协议').selectOption('udp');
   await click('保存场景');
   await page.getByText(/已保存 · 隔离联调/).waitFor();
@@ -66,6 +67,17 @@ try {
   await page.getByText('清理已确认').waitFor();
   assert.match(await page.locator('small[aria-live]').innerText(),/已取消/);
   await page.getByLabel('测试路径').selectOption('probe');
+  await page.getByLabel('已保存的场景').locator('option').filter({hasText:'UDP 弱网'}).waitFor({state:'detached'});
+  await page.getByLabel('测试路径').selectOption('desk');
+  await page.getByLabel('已保存的场景').selectOption({label:'隔离联调'});
+  await page.getByText(/包级测试/).waitFor();
+  await page.getByLabel('测试路径').selectOption('probe');
+  await page.getByLabel('已保存的场景').selectOption({label:'隔离联调'});
+  await click('启动局域网实测');
+  await page.getByText(/入口已就绪/).waitFor();
+  await page.locator('lab-report').getByText('已完成',{exact:true}).waitFor({timeout:20000});
+  await page.getByText('内核链路累计丢弃量').waitFor();
+  await page.getByLabel('已保存的场景').selectOption('');
   assert.ok(await page.getByRole('button',{name:/N10/}).isDisabled());
   await click('启动局域网实测');
   await page.getByText(/入口已就绪/).waitFor();

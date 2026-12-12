@@ -22,6 +22,9 @@ const initial:Plan={version:1,id:'N90',target:'lab-01',name:'自定义预演',pr
 })
 export class Editor {
   readonly controls=controls;
+  packetPreset(){
+    this.load({...initial,name:'局域网双向断流',protocol:'all'});
+  }
   preset(){
     this.load({...initial,name:'UDP 弱网与突发排队',protocol:'udp',stages:[
       {durationMs:3000,lossPercent:20,delayMs:25,jitterMs:5},

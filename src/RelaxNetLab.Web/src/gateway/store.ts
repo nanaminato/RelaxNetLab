@@ -22,12 +22,12 @@ export class GatewayStore {
   selected=signal('N11');
   profile=signal('');
   readonly library=inject(Library);
-  readonly eligible=computed(()=>this.library.items().filter(r=>executable(r.plan)));
+  readonly eligible=computed(()=>this.library.items().filter(r=>executable(r.plan,this.profile())));
   readonly custom=computed(()=>this.eligible().find(r=>r.key===this.selected())?.plan);
   modes:Record<string,string>={'linux-isolated':'隔离回显','lan-probe':'局域网回显','lan-desk':'RelaxDesk','lan-rdp':'MSTSC'};
   choose(value:string){
     this.profile.set(value);
-    if(value && !['N01','N11'].includes(this.selected())) this.selected.set('N11');
+    if(!['N01','N11'].includes(this.selected())) this.selected.set('N11');
   }
   runs=signal<Result[]>([]);
   picked=signal('');
@@ -117,7 +117,7 @@ export class GatewayStore {
     this.pending.set(true);
     try{
       const response=cancel?await this.api('runs/'+cancel.runId+'/cancel',{}):
-        this.custom() && !this.profile() ? await this.api('custom',this.custom()) :
+        this.custom() ? await this.api(this.profile()?'custom/'+this.profile():'custom',this.custom()) :
         await this.api('runs',{scenarioId:this.selected(),profile:this.profile()||null});
       this.picked.set((await response.json()).runId);
       await this.refresh();

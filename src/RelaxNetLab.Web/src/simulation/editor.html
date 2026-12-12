@@ -1,6 +1,7 @@
 <div class="row heading">
   <div><h1>场景编辑器</h1><p>保存到当前浏览器，或通过 JSON 文件在设备之间传递计划。</p></div>
   <div class="actions">
+    <button (click)="packetPreset()">载入局域网断流预设</button>
     <button (click)="preset()">载入弱网对照预设</button>
     <button (click)="file.click()">导入 JSON</button>
     <input hidden type="file" accept=".json,application/json" #file (change)="importFile(file)">
@@ -30,7 +31,7 @@
   <section>
     <div class="row"><h2>丢包计划</h2>@if(valid()){<small>共 {{seconds()}} 秒</small>}</div>
     @if(valid()){<lab-loss-chart [phases]="stages()"/>
-      @if(eligible()){<p>保存后可在「Linux 网关实测」的隔离回显路径选择此计划。</p>}
+      @if(eligible()){<p>保存后可在「Linux 网关实测」选择此计划。主动突发限隔离回显。</p>}
       @else {<p>仅可预演。隔离实测要求各阶段至少 2 秒，总计不超过 40 秒，随机丢包或高级参数阶段至少 3 秒。</p>}
     } @else {<p role="alert">检查名称、阶段时长（1～120 整秒）、丢包率（0～100 整数）和高级参数范围。</p>}
     <div class="tuning"><b>高级参数</b><b>阶段 1</b><b>阶段 2</b><b>阶段 3</b></div>

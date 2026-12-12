@@ -17,6 +17,13 @@ export function metrics(run: Result): {title:string; unit:string; points:Point[]
   }
   if (run.mode !== 'linux-isolated') {
     const counts = run.events.filter(e=>e.counts).at(-1)?.counts;
+    if(run.scenarioId==='N90')return {
+      title:'内核链路累计丢弃量',unit:'包',
+      points:counts?.['hopUpDrops']!==undefined ? [
+        {label:'上行',value:counts['hopUpDrops']},
+        {label:'下行',value:counts['hopDownDrops']}
+      ]:[]
+    };
     return {
       title:'累计 UDP 丢弃量', unit:'包',
       points:counts ? [
@@ -52,5 +59,5 @@ export function progress(run:Result) {
   if (run.events.at(-1)?.kind==='restored') return '正在清理';
   if (!current) return '正在准备测试';
   if (tcp) return '已完成 '+stages.length+' / 3 轮';
-  return '阶段 '+stages.length+' / 3 · '+(current.lossPercent===100 ? '正在阻断' : current.counts && run.mode==='linux-isolated' ? '弱网采样' : '正常放行');
+  return '阶段 '+stages.length+' / 3 · '+(current.lossPercent===100 ? '正在阻断' : current.counts && run.scenarioId==='N90' ? '弱网采样' : '正常放行');
 }

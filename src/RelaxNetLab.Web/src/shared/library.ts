@@ -18,7 +18,11 @@ export function normalize(value:unknown):Plan {
     stages:p.stages.map(s=>({durationMs:s.durationMs,lossPercent:s.lossPercent,...options(s)}))};
 }
 
-export function executable(plan:Plan) {
+export function executable(plan:Plan, profile='') {
+  if(profile && plan.stages.some(s=>s.burstPackets))return false;
+  const [first,middle,last]=plan.stages;
+  if(profile==='probe' && (first.lossPercent!==0 || last.lossPercent!==0 ||
+      ![0,100].includes(middle.lossPercent) || middle.durationMs>3000 || last.durationMs<3000))return false;
   return plan.stages.every(s=>s.durationMs>=(advanced(s)?3000:2000))
     && plan.stages.reduce((total,s)=>total+s.durationMs,0)<=40000;
 }

@@ -36,13 +36,18 @@
 @switch(vm.profile()){
 @case(''){<p>仅使用网关临时网络。内置 N 系列持续约 35 秒。</p>}
 @case('probe'){<p>本机通过 192.168.1.4 验证持续 TCP 和两路 UDP 回显。</p>}
-@default{<p>仅用于专用测试会话。入口就绪后从 .2 连接 192.168.1.4，转发至 .3。第 35 秒或取消时会断开该连接。</p>
+@default{<p>仅用于专用测试会话。入口就绪后从 .2 连接 192.168.1.4，转发至 .3。计划结束或取消时会断开该连接。</p>
 @if(vm.profile()==='desk'){<p>请先固定 Host 的 QUIC 端口范围为 48201–48202。</p>}}
 }
 <h2>选择场景</h2>
 <lab-scenarios [items]="catalog()" [selected]="vm.selected()" [disabled]="!!vm.active() || !vm.writable() || vm.pending()" [lan]="!!vm.profile()" (pick)="vm.selected.set($event)" />
 @if(!vm.profile()){
 <button class="option" [disabled]="!!vm.active() || !vm.writable()" [attr.aria-pressed]="vm.selected()==='tcp-recovery'" (click)="vm.selected.set('tcp-recovery')">TCP 持续连接恢复<i></i></button>
+}
+@if(vm.profile()){
+  <p>自定义计划走独立的内核链路，不支持主动突发。内置场景沿用 35 秒转发模式。</p>
+  @if(vm.profile()==='probe'){<small>回显要求首尾无丢包，中间阶段不超过 3 秒且丢包率为 0% 或 100%，末段至少 3 秒。</small>}
+}
 @if(vm.eligible().length){
   <label>已保存的场景
     <select aria-label="已保存的场景" [disabled]="!!vm.active() || vm.pending() || !vm.writable()"
@@ -52,11 +57,11 @@
     </select>
   </label>
   @if(vm.custom();as plan){
+    @if(vm.profile()){<p>包级测试 · TCP 分段转发，网关在私有网络中运行 netem。</p>}
     <b>{{plan.protocol.toUpperCase()}}</b><lab-plan-details [stages]="plan.stages"/>
   }
 }
 @if(vm.selected()==='tcp-recovery'){<p>分三轮阻断 TCP 1、3、5 秒。每轮保持原连接并验证 UDP 可达。仅测网络层。</p>}
-}
 @if(!vm.active()){
 <button class="start" [disabled]="vm.pending() || !vm.writable()" (click)="vm.run()">{{vm.profile()?'启动局域网实测':'启动隔离实测'}}</button>
 }

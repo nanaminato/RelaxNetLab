@@ -17,7 +17,9 @@
 } @else {
 @if(r.status==='running' && r.events[0]?.kind==='stage'){<p>入口已就绪 · 192.168.1.4</p>}
 @if(r.status==='failed'){<p>请检查端口占用、双向流量、UDP 回退和中断期丢弃计数。</p>}
-<p>累计 UDP 包数 · 上行 / 下行</p>
+@if(r.scenarioId==='N90'){
+<p>内核链路 · 上行 / 下行。计数截至阶段切换前，TCP 由代理分段转发。</p>
+} @else {<p>累计 UDP 包数 · 上行 / 下行</p>}
 <div class="sample"><b>阶段</b><b>转发</b><b>丢弃</b></div>
 }
 @for(e of r.events;track e.sequence){
@@ -26,6 +28,13 @@
 <small>TCP 回显 {{e.tcpMs}} ms · UDP 对照 {{e.udpMs}} ms</small>
 } @else if(r.scenarioId==='tcp-recovery' && e.tcpMs!==null){
 <p>{{labels[e.kind]}} · TCP {{e.tcpMs}} ms · UDP {{e.udpMs}} ms</p>
+} @else if(e.counts && r.mode!=='linux-isolated' && r.scenarioId==='N90'){
+<div class="sample"><span>{{e.atMs}} ms<small>{{e.kind==='totals'?'合计':'计划丢包 '+e.lossPercent+'%'}}</small></span>
+<span>{{e.counts['hopUpPackets']??0}} / {{e.counts['hopDownPackets']??0}}</span>
+<span>{{e.counts['hopUpDrops']??0}} / {{e.counts['hopDownDrops']??0}}</span></div>
+@if(e.kind==='totals'){
+  <p>切换时累计待发 {{e.counts['hopUpQlen']??0}} / {{e.counts['hopDownQlen']??0}} 包，未计入丢弃量。</p>
+}
 } @else if(e.counts && r.mode!=='linux-isolated'){
 <div class="sample"><span>{{e.atMs}} ms<small>{{e.kind==='totals'?'合计':e.lossPercent?'阻断 UDP':'放行 UDP'}}</small></span>
 <span>{{count(e,up)}} / {{count(e,down)}}</span>
