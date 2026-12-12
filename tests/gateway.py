@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 import shlex
 import sys
+import uuid
 import zlib
 
 import paramiko
@@ -19,8 +20,14 @@ unit = ["systemd-run", "--quiet", "--pipe", "--collect", "--wait",
         "/usr/bin/python3", "-I", "-c", loader]
 if len(sys.argv) != 4:
     raise ValueError("Expected host, user and scenario")
-if sys.argv[3] == "calibrate":
-    unit.append("calibrate")
+case = sys.argv[3]
+name = "relaxnetlab-check-" + uuid.uuid4().hex
+unit.insert(1, "--unit=" + name)
+if case == "expiry":
+    unit.remove("--quiet")
+    unit[unit.index("RuntimeMaxSec=60")] = "RuntimeMaxSec=8"
+if case in ("calibrate", "disconnect", "crash", "expiry"):
+    unit.append(sys.argv[3])
 elif sys.argv[3] != "baseline":
     scenario = sys.argv[3]
     if scenario not in ("N01", "N10", "N11"):
@@ -37,6 +44,18 @@ with paramiko.SSHClient() as client:
     stdin.write(password + "\n")
     stdin.flush()
     stdin.channel.shutdown_write()
-    print(stdout.read().decode(), end="")
-    print(stderr.read().decode(), file=sys.stderr, end="")
-    sys.exit(stdout.channel.recv_exit_status())
+    output = stdout.read().decode()
+    errors = stderr.read().decode()
+    status = stdout.channel.recv_exit_status()
+    print(output, end="")
+    if case not in ("crash", "expiry"):
+        print(errors, file=sys.stderr, end="")
+        sys.exit(status)
+    if not status or "fault-armed" not in output or (case == "crash" and status != 71):
+        raise RuntimeError(f"Incorrect failure status: {status} {errors}")
+    if case == "expiry" and "timeout" not in errors.lower():
+        raise RuntimeError(f"Missing watchdog timeout: {status} {errors}")
+    _, state, _ = client.exec_command("systemctl show -p ActiveState --value " + name + ".service")
+    if state.read().decode().strip() != "inactive":
+        raise RuntimeError("Fixture still active")
+    print(f"PASS {case}: disposable service inactive")

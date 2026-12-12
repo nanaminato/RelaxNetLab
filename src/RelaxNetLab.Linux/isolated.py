@@ -2,6 +2,7 @@
 import contextlib
 import json
 import os
+import select
 import socket
 import subprocess
 import sys
@@ -200,7 +201,11 @@ def calibrate():
         baseline()
 
 
-def replay(plan):
+class ControlLost(Exception):
+    pass
+
+
+def replay(plan, control):
     stages = plan["stages"]
     protocol = plan["protocol"]
     if (plan["version"] != 1 or plan["target"] != "lab-01" or
@@ -227,17 +232,75 @@ def replay(plan):
             remaining = start + elapsed / 1000 - time.monotonic()
             if remaining < 0:
                 raise RuntimeError("Missed stage deadline")
-            time.sleep(remaining)
+            control.send(json.dumps({"stage": index + 1}).encode())
+            if select.select([control], [], [], remaining)[0]:
+                raise ControlLost()
     finally:
         clear()
         baseline()
 
 
+# The controller only inherits a private AF_UNIX descriptor. There is no listening port.
+CONTROLLER = """
+import json, os, socket, sys
+assert os.geteuid() != 0
+with socket.socket(fileno=int(sys.argv[1])) as control:
+    control.send(sys.argv[2].encode())
+    while True:
+        data = control.recv(512)
+        if not data: raise RuntimeError('Agent stopped')
+        event = json.loads(data)
+        if event.get('finished'): break
+        if sys.argv[3] == 'disconnect': break
+"""
+
+
+def controlled_run(plan, disconnect=False):
+    agent, client = socket.socketpair(socket.AF_UNIX, socket.SOCK_SEQPACKET)
+    with agent, client, subprocess.Popen(
+            ["python3", "-I", "-c", CONTROLLER, str(client.fileno()), json.dumps(plan),
+             "disconnect" if disconnect else "run"],
+            user="nobody", group="nogroup", extra_groups=[], pass_fds=(client.fileno(),),
+            stdin=subprocess.DEVNULL) as controller:
+        client.close()
+        agent.settimeout(4)
+        try:
+            payload, _, flags, _ = agent.recvmsg(4096)
+            if flags & socket.MSG_TRUNC:
+                raise ValueError("Oversize request")
+            replay(json.loads(payload), agent)
+            if disconnect:
+                raise RuntimeError("Failed to detect controller exit")
+            agent.send(b'{"finished":true}')
+        except ControlLost:
+            if not disconnect:
+                raise
+            print("PASS controller loss restored TCP and UDP")
+        finally:
+            agent.close()
+        if controller.wait(timeout=3):
+            raise RuntimeError("Controller failed")
+
+
 if __name__ == "__main__":
     with topology(), echo_server():
         baseline()
-        if sys.argv[1:] == ["calibrate"]:
+        if sys.argv[1:] in (["crash"], ["expiry"]):
+            prepare("all")
+            set_loss("all", 100)
+            if probe() != {"tcp": None, "udp": None}:
+                raise RuntimeError("Fault was not armed")
+            print("fault-armed", flush=True)
+            if sys.argv[1] == "crash":
+                os._exit(71)
+            time.sleep(30)
+            raise RuntimeError("Watchdog did not stop the fixture")
+        elif sys.argv[1:] == ["calibrate"]:
             calibrate()
         elif len(sys.argv) > 1:
-            replay(json.loads(sys.argv[1]))
+            if sys.argv[1] == "disconnect":
+                controlled_run({"version": 1, "id": "disconnect", "target": "lab-01", "protocol": "all",
+                                "stages": [{"durationMs": 10000, "lossPercent": 100}]}, True)
+            else:
+                controlled_run(json.loads(sys.argv[1]))
     print("PASS private gateway cleanup", flush=True)
