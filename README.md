@@ -28,3 +28,5 @@ RelaxNetLab 是独立的网络仿真与性能回归项目。第一项任务是�
 RelaxNetLab 可独立测试其他应用。RelaxDesk 只提供可选的日志和测试适配器，两者独立构建、发布和版本管理。尚未选择软件许可证。
 
 [局域网实测入口与应用预检](docs/LAN.md)
+
+[Angular 管理端架构与界面回归](docs/WEB-UI.md)
