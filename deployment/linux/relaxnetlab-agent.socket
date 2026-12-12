@@ -1,0 +1,14 @@
+[Unit]
+Description=RelaxNetLab private job socket
+
+[Socket]
+ListenStream=/run/relaxnetlab-agent.sock
+SocketUser=root
+SocketGroup=relaxnetlab
+SocketMode=0660
+Accept=yes
+MaxConnections=6
+RemoveOnStop=yes
+
+[Install]
+WantedBy=sockets.target

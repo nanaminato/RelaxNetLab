@@ -30,3 +30,5 @@ RelaxNetLab 可独立测试其他应用。RelaxDesk 只提供可选的日志和�
 [局域网实测入口与应用预检](docs/LAN.md)
 
 [Angular 管理端架构与界面回归](docs/WEB-UI.md)
+
+[Ubuntu 独立管理端、HTTPS 入口与运维](docs/UBUNTU.md)

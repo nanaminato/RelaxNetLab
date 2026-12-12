@@ -41,3 +41,7 @@ Phase 1 先用 CLI 验证场景语义。Phase 2 在隔离环境验证普通账�
 [限时转发](LAN.md)已验证 Windows 到 Ubuntu 的双向 UDP 中断和两条 Server TCP 连接。仍需实测应用会话、移动设备、HTTPS 管理和旁路检查。
 
 局域网入口已接入管理页和 API，初步提供[可见画面采样](RECOVERY.md)。实机登录、采样精度、恢复时延和输入响应尚待验收。
+
+### Ubuntu 独立部署
+
+已部署 [Linux 原生 API、CLI 和按需激活的 Agent](UBUNTU.md)。已验证 HTTPS、权限、隔离 N11、LAN 本机自检、取消和服务重启后回读。仍需真机移动端登录、宿主重启及真实桌面对比。

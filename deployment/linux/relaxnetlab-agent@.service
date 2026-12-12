@@ -1,0 +1,16 @@
+[Unit]
+Description=RelaxNetLab bounded agent request
+
+[Service]
+ExecStart=/usr/bin/python3 -I /opt/relaxnetlab/agent/agent.py
+StandardInput=socket
+StandardOutput=socket
+StandardError=journal
+TimeoutStopSec=3
+RuntimeMaxSec=75
+ProtectHome=true
+PrivateTmp=true
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/run
+RestrictAddressFamilies=AF_UNIX
