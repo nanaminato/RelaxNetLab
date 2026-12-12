@@ -11,7 +11,7 @@ try {
   page.on('response',r=>{if(r.status()>=400)console.log(r.status(),new URL(r.url()).pathname);});
   await page.goto('http://127.0.0.1:5187');
   const click=name=>page.getByRole('button',{name,exact:true}).click();
-  await click('Linux 隔离实测');
+  await click('Linux 网关实测');
   async function login(token){
     await page.getByLabel('访问令牌').fill(token);
     await click('验证令牌');
@@ -31,6 +31,14 @@ try {
   const download=page.waitForEvent('download');
   await page.getByText('导出 CSV').first().click();
   assert.equal((await download).suggestedFilename(),list[0].runId+'.csv');
+  await page.getByLabel('测试路径').selectOption('probe');
+  assert.ok(await page.getByRole('button',{name:/N10/}).isDisabled());
+  await click('启动局域网实测');
+  await page.getByText(/入口已就绪/).waitFor();
+  await click('取消实测');
+  await page.getByText('清理已确认').waitFor();
+  await page.getByText('合计',{exact:true}).waitFor();
+  assert.match(await page.locator('small[aria-live]').innerText(),/已取消/);
   await page.setViewportSize({width:375,height:780});
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   assert.deepEqual(failures,[]);

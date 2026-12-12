@@ -2,10 +2,11 @@ import {Component, computed, DestroyRef, inject, input, signal} from '@angular/c
 import {HubConnection, HubConnectionBuilder, HttpTransportType} from '@microsoft/signalr';
 
 interface Sample {
+  counts?:Record<string,number>;
   sequence:number; kind:string; atMs:number|null; tcpMs:number|null; udpMs:number|null; lossPercent:number|null;
 }
 interface Result {
-  runId:string; scenarioId:string; started:string; status:string; events:Sample[];
+  mode:string; runId:string; scenarioId:string; started:string; status:string; events:Sample[];
 }
 
 @Component({selector:'lab-gateway', templateUrl:'./gateway.html', styleUrl:'./gateway.css'})
@@ -17,6 +18,17 @@ export class Gateway {
   error=signal('');
   connected=signal(false);
   selected=signal('N11');
+  profile=signal('');
+  modes:Record<string,string>={'linux-isolated':'隔离回显','lan-probe':'局域网回显','lan-desk':'RelaxDesk','lan-rdp':'MSTSC'};
+  choose(value:string){
+    this.profile.set(value);
+    if(value && this.selected()==='N10') this.selected.set('N11');
+  }
+  count(e:Sample,pattern:RegExp){
+    return Object.entries(e.counts??{}).reduce((n,[k,v])=>n+(pattern.test(k)?v:0),0);
+  }
+  up=/^udp\d+Up$/;
+  down=/^udp\d+Down$/;
   runs=signal<Result[]>([]);
   picked=signal('');
   current=computed(()=>this.runs().find(r=>r.runId===this.picked()) ?? this.runs()[0]);
@@ -50,6 +62,7 @@ export class Gateway {
     ++this.generation;
     ++this.requestId;
     this.token='';
+    this.choose('');
     this.unlocked.set(false);
     this.connected.set(false);
     this.writable.set(false);
@@ -100,7 +113,7 @@ export class Gateway {
     this.pending.set(true);
     try{
       const response=cancel?await this.api('runs/'+cancel.runId+'/cancel',{}):
-        await this.api('runs',{scenarioId:this.selected()});
+        await this.api('runs',{scenarioId:this.selected(),profile:this.profile()||null});
       this.picked.set((await response.json()).runId);
       await this.refresh();
     }catch(e){this.error.set(String(e));}

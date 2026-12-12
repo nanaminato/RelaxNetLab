@@ -7,3 +7,4 @@ input{display:block;margin-top:6px;width:100%;font:inherit;border:1px solid #bcc
 button:disabled{opacity:.6}
 .entry button:last-child{text-align:right;width:auto}
 @media(max-width:500px){.sample{font-size:12px}.entry button{font-size:12px}}
+select{width:100%;padding:10px;border-radius:8px;border:1px solid #bcc3d1;background:white;font:inherit;color:inherit;margin-bottom:8px}
