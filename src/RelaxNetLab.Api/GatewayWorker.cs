@@ -39,17 +39,26 @@ internal sealed class GatewayWorker(string root, GatewayStore store, IHubContext
         catch (Exception ex) { log.LogWarning(ex, "Snapshot notification failed"); }
     }
 
-    public IResult Start(string scenario, string? profile)
+    public IResult Start(string scenario, string? profile, RelaxNetLab.Core.Scenario? plan = null)
     {
         if (profile != null && (profile is not ("probe" or "desk" or "rdp") || scenario is not ("N01" or "N11")))
             return Results.BadRequest();
-        if (scenario is not ("N01" or "N10" or "N11" or "tcp-recovery")) return Results.BadRequest();
+        if (plan != null)
+        {
+            try { plan.Validate(); }
+            catch (InvalidDataException) { return Results.BadRequest(); }
+            if (profile != null || scenario != "N90" || plan.Id != scenario || plan.Target != "lab-01" ||
+                plan.Stages.Length != 3 || plan.Stages.Sum(s => s.DurationMs) > 40000 ||
+                plan.Stages.Any(s => s.DurationMs < 2000 || s.DurationMs % 1000 != 0 || s.LossPercent is not (0 or 100)))
+                return Results.BadRequest();
+        }
+        else if (scenario is not ("N01" or "N10" or "N11" or "tcp-recovery")) return Results.BadRequest();
         lock (gate)
         {
             if (active != null || stopping) return Results.Conflict();
-            var run = new GatewayRun(Guid.NewGuid(), scenario, DateTimeOffset.UtcNow, "running", [], profile == null ? "linux-isolated" : $"lan-{profile}");
+            var run = new GatewayRun(Guid.NewGuid(), scenario, DateTimeOffset.UtcNow, "running", [], profile == null ? "linux-isolated" : $"lan-{profile}", plan);
             Publish(run);
-            task = Task.Run(() => Execute(run.RunId, scenario, profile));
+            task = Task.Run(() => Execute(run.RunId, scenario, profile, plan));
             return Results.Accepted($"/api/v1/gateway/runs/{run.RunId}", run);
         }
     }
@@ -69,7 +78,7 @@ internal sealed class GatewayWorker(string root, GatewayStore store, IHubContext
         }
     }
 
-    private async Task Execute(Guid id, string scenario, string? profile)
+    private async Task Execute(Guid id, string scenario, string? profile, RelaxNetLab.Core.Scenario? plan)
     {
         var start = new ProcessStartInfo("pwsh")
         {
@@ -87,6 +96,9 @@ internal sealed class GatewayWorker(string root, GatewayStore store, IHubContext
             start.ArgumentList.Add("-Scenario");
         }
         start.ArgumentList.Add(scenario);
+        if (plan != null)
+            start.Environment["RELAXNETLAB_PLAN"] = JsonSerializer.Serialize(
+                plan with { Name = "custom" }, JsonSerializerOptions.Web);
         start.Environment.Remove("RELAXNETLAB_TOKEN");
         start.Environment.Remove("RELAXNETLAB_READ_TOKEN");
         start.Environment["RELAXNETLAB_RUN_ID"] = id.ToString();

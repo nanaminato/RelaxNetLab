@@ -74,7 +74,7 @@ api.MapPost("/preview", IResult (PreviewRequest request) =>
     if (request.Stages is not { Length: 3 } ||
         request.Stages.Any(s => s == null || s.DurationMs < 1000 || s.DurationMs % 1000 != 0))
         return Results.BadRequest();
-    var plan = new Scenario(1, "N90", "自定义预演", "lab-01", request.Protocol, request.Stages);
+    var plan = new Scenario(1, "N90", request.Name ?? "自定义预演", "lab-01", request.Protocol, request.Stages);
     try { plan.Validate(); }
     catch (InvalidDataException) { return Results.BadRequest(); }
     return StartSimulation(plan);
@@ -125,6 +125,7 @@ if (gateway)
     var live = api.MapGroup("/gateway");
     live.MapGet("/health", (GatewayHealth health, CancellationToken ct) => health.Read(ct));
     live.MapGet("/access", (HttpContext ctx) => new { execute = ctx.Items["gateway-admin"] });
+    live.MapPost("/custom", (GatewayWorker worker, Scenario plan) => worker.Start("N90", null, plan));
     live.MapGet("/runs", (GatewayStore store) => store.Latest());
     live.MapPost("/runs", (GatewayWorker worker, StartRequest request) => worker.Start(request.ScenarioId, request.Profile));
     live.MapGet("/runs/{id:guid}", IResult (GatewayStore store, Guid id) =>
@@ -137,6 +138,6 @@ if (gateway)
 }
 app.Run();
 
-record PreviewRequest(string Protocol, Stage[] Stages);
+record PreviewRequest(string Protocol, Stage[] Stages, string? Name = null);
 record StartRequest(string ScenarioId, string? Profile = null);
 record Session(Run Run, CancellationTokenSource Stop, Task<Report> Completion);

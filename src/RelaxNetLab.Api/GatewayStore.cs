@@ -7,7 +7,7 @@ internal record GatewayEvent(int Sequence, string Kind, int? AtMs = null, int? P
     double? BlockedMs = null, double? ExtraWaitMs = null, int? Retransmissions = null);
 
 internal record GatewayRun(Guid RunId, string ScenarioId, DateTimeOffset Started, string Status,
-    GatewayEvent[] Events, string Mode = "linux-isolated")
+    GatewayEvent[] Events, string Mode = "linux-isolated", RelaxNetLab.Core.Scenario? Plan = null)
 {
     public GatewayRun Append(string kind, string status) => this with
     {
