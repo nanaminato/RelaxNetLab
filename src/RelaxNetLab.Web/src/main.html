@@ -1,35 +1,28 @@
-<header><div class="wrap"><svg width="33" height="33" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#4856db"/><path d="M4 17h6l4-10 5 18 4-12 2 4h4" fill="none" stroke="white" stroke-width="2.4" stroke-linejoin="round"/></svg>RelaxNetLab@if(available()){<button class="badge" (click)="online.set(!online())">{{online()?'返回离线预演':'Linux 网关实测'}}</button>} @else {<span class="badge">离线模拟</span>}</div></header>
-<main class="wrap">
-@if(online()){<lab-gateway [catalog]="catalog()" />} @else {
-<h1>网络场景预演</h1>
-<p>按 10 倍速回放计划，不修改真实网络。时间轴显示模拟时间。</p>
-@if (error()) {<p role="alert">{{error()}}</p>}
-<div class="grid">
-<section><h2>选择场景</h2>
-@for (s of catalog(); track s.id) {
-<button class="option" [attr.aria-pressed]="selected()===s.id" [disabled]="!!active() || busy()" (click)="choose(s.id)">
-<code>{{s.id}}</code> {{s.name}} <i></i></button>
+<div class="app" [class.dark]="dark()">
+<header>
+  <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true">
+    <defs><linearGradient id="brand" x2="1" y2="1"><stop stop-color="#23c3f4"/><stop offset=".55" stop-color="#0078d4"/><stop offset="1" stop-color="#3438a8"/></linearGradient></defs>
+    <rect width="32" height="32" rx="8" fill="url(#brand)"/>
+    <path d="M4 17h6l4-10 5 18 4-12 2 4h3" fill="none" stroke="white" stroke-width="2.4" stroke-linejoin="round"/>
+  </svg>
+  <strong>RelaxNetLab</strong><span class="product">网络测试中心</span>
+  <span class="connection" [class.warning]="sim.error()"><i></i>{{sim.error()?'服务异常':sim.catalog().length?'本机服务已连接':'正在连接'}}</span>
+  <button class="icon" [attr.aria-label]="dark()?'切换浅色模式':'切换深色模式'" (click)="toggleTheme()"><lab-icon [name]="dark()?'sun':'moon'"/></button>
+</header>
+<div class="layout">
+<nav aria-label="工作区">
+  <small>工作区</small>
+  <button [attr.aria-current]="!online()?'page':null" (click)="online.set(false)"><lab-icon name="plan"/>场景预演</button>
+  <button [attr.aria-current]="online()?'page':null" (click)="online.set(true)"><lab-icon name="network"/>Linux 网关实测</button>
+  <div class="host"><lab-icon name="pc"/><div>本机管理服务<small>127.0.0.1:5187</small></div></div>
+</nav>
+<main>
+@if(!online()){<lab-simulation/>}
+@else if(sim.available()){<lab-gateway [catalog]="sim.catalog()"/>}
+@else {
+  <h1>Linux 网关实测</h1>
+  <section class="login"><lab-icon name="network"/><h2>网关控制尚未启用</h2>
+  <p>请先配置网关凭据和访问令牌，再通过项目中的 <code>scripts/start-gateway.ps1</code> 启动本机服务。</p>
+  <button class="start" (click)="online.set(false)">返回场景预演</button></section>
 }
-@if (active(); as r) {<button class="stop" [disabled]="busy()" (click)="action(r)">取消预演</button>}
-@else {<button class="start" [disabled]="busy() || !plan()" (click)="action()">开始预演</button>}
-</section>
-<section>
-@if (plan(); as s) {
-<div class="row"><h2>丢包计划</h2><small>{{s.target}} · {{s.protocol==='all'?'TCP + UDP':'UDP'}}</small></div>
-<div class="plot">
-@for (phase of s.stages; track $index) {
-<div class="phase" [class.hit]="phase.lossPercent" [style.flex]="phase.durationMs" [class.live]="current()?.status==='running' && current()?.events?.length===$index+1">
-<b>{{phase.lossPercent}}%</b><span>{{phase.durationMs / 1000}} s</span></div>
-}
-</div>
-<div class="row"><h2>事件时间线</h2><small aria-live="polite">{{labels[current()?.status || ''] || '等待开始'}}</small></div>
-@for (e of current()?.events; track e.sequence) {
-<div class="event"><code>{{e.atMs/1000}} s</code><span>{{e.kind==='running'?'设置模拟丢包率 '+e.lossPercent+'%':labels[e.kind]}}</span></div>
-} @empty {<p>启动后可查看各阶段和复原事件。</p>}
-}
-</section></div>
-<section class="history"><div class="row"><h2>本次服务运行记录</h2><button class="link" (click)="refresh()">刷新</button></div>
-@for (r of runs(); track r.runId) {
-<div class="entry"><button class="link" (click)="show(r)">{{r.scenario.id}} · {{r.scenario.name}}</button><code>{{r.runId.slice(0,8)}}</code><span>{{labels[r.status]}}</span><a [href]="'/api/v1/runs/'+r.runId+'.csv'" download>导出 CSV</a></div>
-} @empty {<p>暂无记录。服务重启后会清空预演历史。</p>}
-</section>} </main>
+</main></div></div>

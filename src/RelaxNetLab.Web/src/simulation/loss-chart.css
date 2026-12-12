@@ -1,0 +1,9 @@
+.chart{position:relative;margin:26px 10px 39px 45px;height:103px;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.axis{position:absolute;width:100%;border-top:1px dashed var(--line)}
+.axis span{position:absolute;right:calc(100% + 10px);transform:translateY(-53%)}
+svg,.segment{position:absolute;height:100%;width:100%;overflow:visible}
+.segment span,.end{position:absolute;top:calc(100% + 6px);transform:translateX(-50%)}
+.end{left:100%}
+.legend{display:flex;flex-wrap:wrap;justify-content:space-around;gap:6px;font-size:12px;color:var(--muted)}
+.live{color:var(--accent);background:var(--soft);font-weight:600}
+@media(max-width:650px){.segment.hit span{transform:translateX(-90%)}.hit+.segment span{transform:translateX(-5%)}.legend{justify-content:start}}

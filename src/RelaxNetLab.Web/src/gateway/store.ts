@@ -1,18 +1,18 @@
-import {Component, computed, DestroyRef, inject, input, signal} from '@angular/core';
+import { Injectable, signal, computed, DestroyRef, inject } from '@angular/core';
 import {HubConnection, HubConnectionBuilder, HttpTransportType} from '@microsoft/signalr';
 
-interface Sample {
+export interface Sample {
   blockedMs?:number; extraWaitMs?:number; retransmissions?:number;
   counts?:Record<string,number>;
   sequence:number; kind:string; atMs:number|null; tcpMs:number|null; udpMs:number|null; lossPercent:number|null;
 }
-interface Result {
+export interface Result {
   mode:string; runId:string; scenarioId:string; started:string; status:string; events:Sample[];
 }
 
-@Component({selector:'lab-gateway', templateUrl:'./gateway.html', styleUrl:'./gateway.css'})
-export class Gateway {
-  catalog=input.required<{id:string;name:string}[]>();
+@Injectable()
+export class GatewayStore {
+
   unlocked=signal(false);
   writable=signal(false);
   pending=signal(false);
@@ -74,10 +74,10 @@ export class Gateway {
     this.hub=undefined;
   }
 
-  async login(field:HTMLInputElement){
+  async login(value:string){
     this.pending.set(true);
-    this.token=field.value.trim();
-    field.value='';
+    this.token=value.trim();
+
     const generation=++this.generation;
     try {
       const access=await (await this.api('access')).json();

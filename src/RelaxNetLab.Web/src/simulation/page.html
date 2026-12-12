@@ -1,0 +1,34 @@
+<div class="row heading"><div><h1>场景预演</h1>
+<p>以 10 倍速模拟网络变化，不影响真实连接。</p></div>
+@if(vm.active(); as r){
+  <button class="stop" [disabled]="vm.busy()" (click)="vm.action(r)"><lab-icon name="stop"/>取消预演</button>
+} @else {
+  <button class="start" [disabled]="vm.busy() || !vm.plan()" (click)="vm.action()"><lab-icon name="play"/>开始预演</button>
+}</div>
+@if(vm.error()){<p role="alert">{{vm.error()}}</p>}
+<div class="grid">
+<section><h2><lab-icon name="list"/>选择场景</h2>
+<lab-scenarios [items]="vm.catalog()" [selected]="vm.selected()" [disabled]="!!vm.active() || vm.busy()" (pick)="vm.choose($event)"/>
+</section>
+<section>
+@if(vm.plan(); as s){
+<div class="row"><h2><lab-icon name="plan"/>丢包计划</h2><small>{{s.target}} · {{s.protocol==='all'?'TCP + UDP':s.protocol.toUpperCase()}}</small></div>
+<lab-loss-chart [phases]="s.stages" [active]="vm.current()?.status==='running' ? (vm.current()?.events?.length || 0)-1 : -1"/>
+}
+</section>
+</div>
+<div class="grid results">
+<section><div class="row"><h2><lab-icon name="clock"/>事件时间线</h2>
+<small class="pill" aria-live="polite">{{vm.labels[vm.current()?.status || ''] || '等待开始'}}</small></div>
+@for(e of vm.current()?.events; track e.sequence){
+<div class="event"><code>{{e.atMs/1000}} s</code><span>{{e.kind==='running'?'设置模拟丢包率 '+e.lossPercent+'%':vm.labels[e.kind]}}</span></div>
+} @empty {<div class="empty"><lab-icon name="clock"/>预演开始后显示阶段变化</div>}
+</section>
+<section class="history"><div class="row"><h2><lab-icon name="history"/>运行记录</h2>
+<button (click)="vm.refresh()"><lab-icon name="refresh"/>刷新</button></div>
+@for(r of vm.runs(); track r.runId){
+<div class="entry"><button [disabled]="!!vm.active() || vm.busy()" (click)="vm.show(r)">{{r.scenario.id}} · {{r.scenario.name}}</button>
+<code>{{r.runId.slice(0,8)}}</code><span [class.success]="r.status==='completed'">{{vm.labels[r.status]}}</span>
+<a [href]="'/api/v1/runs/'+r.runId+'.csv'" download>导出 CSV</a></div>
+} @empty {<div class="empty"><lab-icon name="history"/>暂无记录，服务重启后会清空历史</div>}
+</section></div>
