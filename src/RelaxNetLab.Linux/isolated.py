@@ -141,10 +141,7 @@ def clear():
             execute("tc", "qdisc", "del", "dev", port, "root")
 
 
-def apply(protocol, loss):
-    clear()
-    if loss == 0:
-        return
+def prepare(protocol):
     for port in ("front", "back"):
         if protocol == "all":
             parent = ["root"]
@@ -152,10 +149,55 @@ def apply(protocol, loss):
             execute("tc", "qdisc", "add", "dev", port, "root", "handle", "1:", "prio",
                     "bands", "2", "priomap", *(["0"] * 16))
             parent = ["parent", "1:2"]
-        execute("tc", "qdisc", "add", "dev", port, *parent, "handle", "10:", "netem", "loss", "100%")
+        execute("tc", "qdisc", "add", "dev", port, *parent, "handle", "10:", "netem", "loss", "0%")
         if protocol != "all":
             execute("tc", "filter", "add", "dev", port, "protocol", "ip", "parent", "1:",
                     "flower", "ip_proto", protocol, "classid", "1:2")
+
+
+def set_loss(protocol, loss):
+    parent = "root" if protocol == "all" else "parent 1:2"
+    commands = [f"qdisc change dev {port} {parent} handle 10: netem loss {loss}%"
+                for port in ("front", "back")]
+    execute("tc", "-batch", "-", data=chr(10).join(commands) + chr(10))
+
+
+BURST = """
+import socket, time
+with socket.socket(type=socket.SOCK_DGRAM) as s:
+    s.connect(("192.0.2.1", 48100))
+    s.settimeout(2)
+    for index in range(200):
+        s.send(index.to_bytes(2, "big") + bytes(998))
+    # Measure delivery at the receiver, excluding child startup and the first packet.
+    marks = []
+    for index in range(200):
+        try: body = s.recv(256)
+        except TimeoutError: break
+        marks.append(time.monotonic())
+    if len(marks) < 100: raise RuntimeError("Insufficient echoes")
+    print((len(marks)-1)*1028*8/(marks[-1]-marks[0])/1e6)
+"""
+
+
+def calibrate():
+    try:
+        for port, delay in [("front", 20), ("back", 30)]:
+            execute("tc", "qdisc", "add", "dev", port, "root", "netem", "delay", f"{delay}ms")
+        sample = probe()
+        print(json.dumps({"added_rtt_ms": 50, "echo_ms": sample}), flush=True)
+        if not (45 <= sample["udp"] <= 100 and 90 <= sample["tcp"] <= 180):
+            raise RuntimeError("Unexpected delay including TCP handshake")
+        clear()
+        execute("tc", "qdisc", "add", "dev", "back", "root", "netem", "rate", "2mbit", "limit", "300")
+        rate = float(execute(*peer("client", "python3", "-I", "-c", BURST)))
+        stats = json.loads(execute("tc", "-j", "-s", "qdisc", "show", "dev", "back"))[0]
+        print(json.dumps({"mbit_s": round(rate, 3), "packets": stats["packets"], "drops": stats["drops"]}))
+        if not 1.75 <= rate <= 2.25 or stats["packets"] < 200:
+            raise RuntimeError("Rate outside tolerance")
+    finally:
+        clear()
+        baseline()
 
 
 def replay(plan):
@@ -167,12 +209,13 @@ def replay(plan):
                 s["lossPercent"] not in (0, 100) for s in stages) or
             sum(s["durationMs"] for s in stages) > 40000):
         raise ValueError("Unsupported isolated probe plan")
-    start = time.monotonic()
     elapsed = 0
     try:
+        prepare(protocol)
+        start = time.monotonic()
         for index, stage in enumerate(stages):
             loss = stage["lossPercent"]
-            apply(protocol, loss)
+            set_loss(protocol, loss)
             actual = round(1000 * (time.monotonic() - start))
             result = probe()
             print(json.dumps(dict(scenario=plan["id"], sequence=index + 1,
@@ -193,6 +236,8 @@ def replay(plan):
 if __name__ == "__main__":
     with topology(), echo_server():
         baseline()
-        if len(sys.argv) > 1:
+        if sys.argv[1:] == ["calibrate"]:
+            calibrate()
+        elif len(sys.argv) > 1:
             replay(json.loads(sys.argv[1]))
     print("PASS private gateway cleanup", flush=True)

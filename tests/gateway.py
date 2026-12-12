@@ -19,7 +19,9 @@ unit = ["systemd-run", "--quiet", "--pipe", "--collect", "--wait",
         "/usr/bin/python3", "-I", "-c", loader]
 if len(sys.argv) != 4:
     raise ValueError("Expected host, user and scenario")
-if sys.argv[3] != "baseline":
+if sys.argv[3] == "calibrate":
+    unit.append("calibrate")
+elif sys.argv[3] != "baseline":
     scenario = sys.argv[3]
     if scenario not in ("N01", "N10", "N11"):
         raise ValueError("Unsupported scenario")

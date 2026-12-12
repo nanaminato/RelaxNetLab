@@ -1,5 +1,5 @@
 param(
-    [ValidateSet('baseline','N01','N10','N11')][string]$Scenario='baseline',
+    [ValidateSet('baseline','calibrate','N01','N10','N11')][string]$Scenario='baseline',
     [ValidateRange(0,1)][int]$HostIndex=0
 )
 $ErrorActionPreference='Stop'
