@@ -163,13 +163,15 @@ def set_loss(protocol, loss):
     execute("tc", "-batch", "-", data=chr(10).join(commands) + chr(10))
 
 
-BURST = """
+BURST_SEND = """
 import socket, time
 with socket.socket(type=socket.SOCK_DGRAM) as s:
     s.connect(("192.0.2.1", 48100))
     s.settimeout(2)
     for index in range(200):
         s.send(index.to_bytes(2, "big") + bytes(998))
+"""
+BURST = BURST_SEND + """
     # Measure delivery at the receiver, excluding child startup and the first packet.
     marks = []
     for index in range(200):
@@ -179,6 +181,35 @@ with socket.socket(type=socket.SOCK_DGRAM) as s:
     if len(marks) < 100: raise RuntimeError("Insufficient echoes")
     print((len(marks)-1)*1028*8/(marks[-1]-marks[0])/1e6)
 """
+
+
+def congestion():
+    samples = []
+    try:
+        for limit in (12, 300):
+            clear()
+            execute("tc", "qdisc", "add", "dev", "back", "root", "netem",
+                    "rate", "2mbit", "limit", str(limit))
+            start = time.monotonic()
+            execute(*peer("client", "python3", "-I", "-c", BURST_SEND))
+            peak = 0
+            while True:
+                stats = json.loads(execute("tc", "-j", "-s", "qdisc", "show", "dev", "back"))[0]
+                peak = max(peak, stats["qlen"])
+                if stats["qlen"] == 0:
+                    break
+                if time.monotonic() - start > 4:
+                    raise RuntimeError("Queue failed to drain")
+                time.sleep(.025)
+            samples.append(dict(limit=limit, peak_sampled=peak, drops=stats["drops"],
+                                elapsed_ms=round((time.monotonic() - start) * 1000)))
+        print(json.dumps({"queue_burst": samples}), flush=True)
+        small, large = samples
+        if small["drops"] <= large["drops"] or large["peak_sampled"] <= small["peak_sampled"]:
+            raise RuntimeError("Missing expected loss/backlog tradeoff")
+    finally:
+        clear()
+        baseline()
 
 
 def calibrate():
@@ -295,6 +326,8 @@ if __name__ == "__main__":
                 os._exit(71)
             time.sleep(30)
             raise RuntimeError("Watchdog did not stop the fixture")
+        elif sys.argv[1:] == ["congestion"]:
+            congestion()
         elif sys.argv[1:] == ["calibrate"]:
             calibrate()
         elif len(sys.argv) > 1:

@@ -26,7 +26,7 @@ unit.insert(1, "--unit=" + name)
 if case == "expiry":
     unit.remove("--quiet")
     unit[unit.index("RuntimeMaxSec=60")] = "RuntimeMaxSec=8"
-if case in ("calibrate", "disconnect", "crash", "expiry"):
+if case in ("congestion", "calibrate", "disconnect", "crash", "expiry"):
     unit.append(sys.argv[3])
 elif sys.argv[3] != "baseline":
     scenario = sys.argv[3]
