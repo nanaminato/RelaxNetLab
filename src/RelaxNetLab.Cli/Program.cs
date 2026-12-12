@@ -3,6 +3,7 @@ using RelaxNetLab.Core;
 
 try
 {
+    if (args is ["local", ..]) return await LocalApi.Execute(args);
     if (args is ["list"])
     {
         foreach (var item in Scenario.Catalog())
@@ -32,7 +33,7 @@ try
     Console.WriteLine($"Simulation {scenario.Id} {report.Status} | {folder.FullName}");
     return report.Status == "completed" ? 0 : 1;
 }
-catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException or InvalidDataException or ArgumentException)
+catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException or InvalidDataException or ArgumentException or HttpRequestException or TaskCanceledException)
 {
     Console.Error.WriteLine(error.Message);
     return 2;
