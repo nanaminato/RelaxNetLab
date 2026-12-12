@@ -3,7 +3,7 @@ from pathlib import Path
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
-from recovery import decode, measure, analyze
+from recovery import decode, measure, analyze, compare
 
 
 class Recovery(unittest.TestCase):
@@ -27,6 +27,18 @@ class Recovery(unittest.TestCase):
         run["status"]="failed"
         with self.assertRaises(ValueError):
             analyze(samples,run)
+
+    def test_matching_baseline(self):
+        samples = [(i,i//100%4) for i in range(0,5300,100)]
+        run = dict(mode="lan-desk", scenarioId="N01", status="completed", events=[
+            dict(kind="stage", lossPercent=0, observedUtc=f"1970-01-01T00:00:0{s}+00:00")
+            for s in [0,2,5]])
+        base = dict(runId="a", mode="lan-desk", build="v2", scenarioId="N01", **analyze(samples,run))
+        trial = dict(base, runId="b", scenarioId="N11", maxChangeGapMs=120)
+        self.assertEqual(compare(base,trial)["maxGapDeltaMs"],20)
+        for change in [dict(build="v1"),dict(mode="lan-rdp"),dict(scenarioId="N01")]:
+            with self.assertRaises(ValueError):
+                compare(base,dict(trial,**change))
 
     def test_continuous(self):
         r = measure([(i,i//100%4) for i in range(0,5300,100)],2000,5000)

@@ -78,14 +78,27 @@ def fetch(run_id):
 
 
 def analyze(samples, run):
-    if (run["mode"] not in ("lan-desk", "lan-rdp") or run["scenarioId"] != "N11"
+    if (run["mode"] not in ("lan-desk", "lan-rdp") or run["scenarioId"] not in ("N01", "N11")
             or run["status"] != "completed"):
-        raise ValueError("Expected completed N11 LAN desktop run")
+        raise ValueError("Expected completed N01 or N11 LAN desktop run")
     stages = [e for e in run["events"] if e["kind"] == "stage"]
-    if [e["lossPercent"] for e in stages] != [0, 100, 0]:
+    if [e["lossPercent"] for e in stages] != [0, 100 if run["scenarioId"] == "N11" else 0, 0]:
         raise ValueError("Unexpected timeline")
     times = [round(datetime.fromisoformat(e["observedUtc"]).timestamp()*1000) for e in stages]
+    if not times[0] < times[1] < times[2]:
+        raise ValueError("Stage timestamps out of order")
     return measure(samples, times[1], times[2])
+
+
+def compare(baseline, trial):
+    if (baseline["scenarioId"] != "N01" or trial["scenarioId"] != "N11"
+            or not baseline.get("build") or not baseline.get("mode")
+            or any(baseline[key] != trial[key] for key in ("build", "mode"))
+            or baseline["runId"] == trial["runId"]):
+        raise ValueError("Use distinct N01/N11 reports from the same application and build")
+    return {"baselineRunId": baseline["runId"],
+            "maxGapDeltaMs": trial["maxChangeGapMs"] - baseline["maxChangeGapMs"],
+            "windowChangeDelta": trial["changesDuringBlock"] - baseline["changesDuringBlock"]}
 
 
 if __name__ == "__main__":
@@ -93,12 +106,27 @@ if __name__ == "__main__":
     parser.add_argument("x", type=int)
     parser.add_argument("y", type=int)
     parser.add_argument("--step", type=int, default=80)
+    parser.add_argument("--build", help="Viewer and host versions, codec and test configuration")
+    parser.add_argument("--baseline", type=uuid.UUID, help="Matching N01 run UUID")
     args = parser.parse_args()
-    print("Sampling for 75 seconds. Start the desktop N11 run now.", flush=True)
+    folder = ROOT / "reports" / "lan"
+    build = (args.build or input("Application build and configuration: ")).strip()
+    if not build:
+        parser.error("A build label is required")
+    baseline = None
+    if args.baseline:
+        baseline = json.loads((folder / f"{args.baseline}.recovery.json").read_text(encoding="utf8"))
+        if baseline["runId"] != str(args.baseline) or baseline["build"] != build or baseline["scenarioId"] != "N01":
+            parser.error("Baseline must be a matching N01 report")
+    print("Sampling for 75 seconds. Start the desktop N01 or N11 run now.", flush=True)
     samples = capture(args.x, args.y, args.step)
     run_id = uuid.UUID(input("Run UUID: ").strip())
-    result = analyze(samples, fetch(run_id))
-    path = ROOT / "reports" / "lan" / f"{run_id}.recovery.json"
+    run = fetch(run_id)
+    result = dict(runId=str(run_id), build=build, scenarioId=run["scenarioId"],
+                  mode=run["mode"], **analyze(samples, run))
+    path = folder / f"{run_id}.recovery.json"
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(dict(runId=str(run_id), **result, samples=samples)), encoding="utf8")
+    if baseline:
+        result["comparison"] = compare(baseline, result)
+    path.write_text(json.dumps(dict(**result, samples=samples)), encoding="utf8")
     print(result, path)
