@@ -2,7 +2,7 @@
 
 [项目首页](../README.md) · [设计](DESIGN.md) · [网络拓扑](TOPOLOGY.md) · [测试计划](TEST-PLAN.md)
 
-Phase 1 离线原型已实现，并提前提供 Phase 3 的本机 HTTP API、CLI 与 Angular 预演页面。详见[运行与验证](OFFLINE.md)。Phase 0 现场盘点仍待执行，Phase 2 及后续真实网络验收尚未完成。每阶段保留可重复的验证记录，达到退出条件后再扩展范围。
+Phase 1 离线原型已实现，并提前提供 Phase 3 的本机 HTTP API、CLI 与 Angular 预演页面。详见[运行与验证](OFFLINE.md)。Phase 2 已在 Ubuntu 测试机验证隔离 NAT、双向损伤、限速、排队和异常退出，详见 [Linux 测试记录](LINUX-LAB.md)。现场盘点、主机重启及真实业务流量验收仍待完成。每阶段保留可重复的验证记录，达到退出条件后再扩展范围。
 
 | 阶段 | 交付内容 | 退出条件 |
 | --- | --- | --- |
